@@ -4,4 +4,9 @@ export interface PanelCredentials {
   apiKey: string;
   savedAt: string;
 }
-// TODO: Implement remaining logic for src/types/panel.ts
+
+export interface PanelFormValues {
+  panelName: string;
+  panelUrl: string;
+  apiKey: string;
+}
