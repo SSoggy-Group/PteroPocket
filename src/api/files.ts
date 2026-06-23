@@ -1,12 +1,12 @@
 import { PterodactylClient } from '@/api/client';
 import { PterodactylApiError } from '@/api/errors';
 import type {
-import { joinServerPath, normalizeDirectoryPath } from '@/features/files/paths';
   FileAttributes,
   FileEntry,
   FractalList,
   SignedUrlResponse,
 } from '@/types/pterodactyl';
+import { joinServerPath, normalizeDirectoryPath } from '@/features/files/paths';
 
 const EDITABLE_SOFT_LIMIT = 1024 * 1024;
 const archiveExtensions = [
@@ -85,5 +85,158 @@ export async function listDirectory(
     if (!attributes || typeof attributes.name !== 'string') {
       malformed('Panel returned invalid file record.');
     }
-}}
-// TODO: Complete implementation of src/api/files.ts
+    return normalizeFile(attributes, normalized);
+  });
+  return files.sort((left, right) => {
+    if (left.isFile !== right.isFile) return left.isFile ? 1 : -1;
+    return left.name.localeCompare(right.name, undefined, {
+      sensitivity: 'base',
+    });
+  });
+}
+
+export async function readFileContent(
+  client: PterodactylClient,
+  serverUuid: string,
+  path: string,
+): Promise<string> {
+  const query = new URLSearchParams({ file: path });
+  return client.get<string>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/contents?${query.toString()}`,
+    { responseType: 'text' },
+  );
+}
+
+export async function writeFileContent(
+  client: PterodactylClient,
+  serverUuid: string,
+  path: string,
+  content: string,
+): Promise<void> {
+  const query = new URLSearchParams({ file: path });
+  await client.post<void>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/write?${query.toString()}`,
+    content,
+    { contentType: 'text/plain', responseType: 'none', timeoutMs: 30_000 },
+  );
+}
+
+export async function createFolder(
+  client: PterodactylClient,
+  serverUuid: string,
+  root: string,
+  name: string,
+): Promise<void> {
+  await client.post<void>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/create-folder`,
+    { root, name },
+    { responseType: 'none' },
+  );
+}
+
+export async function renameEntry(
+  client: PterodactylClient,
+  serverUuid: string,
+  root: string,
+  from: string,
+  to: string,
+): Promise<void> {
+  await client.put<void>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/rename`,
+    { root, files: [{ from, to }] },
+    { responseType: 'none' },
+  );
+}
+
+export async function deleteEntries(
+  client: PterodactylClient,
+  serverUuid: string,
+  root: string,
+  files: string[],
+): Promise<void> {
+  await client.post<void>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/delete`,
+    { root, files },
+    { responseType: 'none' },
+  );
+}
+
+export async function compressEntries(
+  client: PterodactylClient,
+  serverUuid: string,
+  root: string,
+  files: string[],
+): Promise<FileEntry> {
+  const response = await client.post<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/compress`,
+    { root, files },
+    { timeoutMs: 60_000 },
+  );
+  if (!isRecord(response) || !isRecord(response.attributes)) {
+    malformed('Panel returned invalid archive result.');
+  }
+  return normalizeFile(
+    response.attributes as unknown as FileAttributes,
+    root,
+  );
+}
+
+export async function decompressEntry(
+  client: PterodactylClient,
+  serverUuid: string,
+  root: string,
+  file: string,
+): Promise<void> {
+  await client.post<void>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/decompress`,
+    { root, file },
+    { responseType: 'none', timeoutMs: 300_000 },
+  );
+}
+
+async function getSignedUrl(
+  client: PterodactylClient,
+  path: string,
+): Promise<string> {
+  const response = await client.get<unknown>(path);
+  if (
+    !isRecord(response) ||
+    !isRecord(response.attributes) ||
+    typeof response.attributes.url !== 'string'
+  ) {
+    malformed('Panel returned invalid signed URL response.');
+  }
+  const url = response.attributes.url;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    malformed('Panel returned invalid signed URL.');
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    malformed('Panel returned unsupported signed URL.');
+  }
+  return (response as unknown as SignedUrlResponse).attributes.url;
+}
+
+export function getDownloadUrl(
+  client: PterodactylClient,
+  serverUuid: string,
+  file: string,
+): Promise<string> {
+  const query = new URLSearchParams({ file });
+  return getSignedUrl(
+    client,
+    `/servers/${encodeURIComponent(serverUuid)}/files/download?${query.toString()}`,
+  );
+}
+
+export function getUploadUrl(
+  client: PterodactylClient,
+  serverUuid: string,
+): Promise<string> {
+  return getSignedUrl(
+    client,
+    `/servers/${encodeURIComponent(serverUuid)}/files/upload`,
+  );
+}
