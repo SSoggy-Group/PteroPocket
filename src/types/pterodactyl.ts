@@ -108,5 +108,208 @@ export interface ServerLimits {
   swapMiB: number;
   diskMiB: number;
   ioWeight: number;
+  cpuPercent: number;
+  threads: string | null;
+  oomDisabled: boolean;
 }
-// TODO: Complete implementation of src/types/pterodactyl.ts
+
+export interface ServerFeatureLimits {
+  databases: number;
+  allocations: number;
+  backups: number;
+}
+
+export interface ServerDetail extends ServerSummary {
+  isOwner: boolean;
+  permissions: string[];
+  allocations: ServerAllocation[];
+  primaryAllocation: ServerAllocation | null;
+  sftpHost: string | null;
+  sftpPort: number | null;
+  limits: ServerLimits;
+  featureLimits: ServerFeatureLimits;
+  invocation: string | null;
+  dockerImage: string | null;
+  eggFeatures: string[];
+}
+
+export type ProcessState = 'offline' | 'starting' | 'running' | 'stopping';
+
+export interface ResourceAttributes {
+  current_state?: string;
+  is_suspended?: boolean;
+  resources?: {
+    memory_bytes?: number;
+    cpu_absolute?: number;
+    disk_bytes?: number;
+    network_rx_bytes?: number;
+    network_tx_bytes?: number;
+    uptime?: number;
+  };
+}
+
+export interface ResourceStats {
+  state: ProcessState;
+  isSuspended: boolean;
+  memoryBytes: number;
+  cpuAbsolutePercent: number;
+  diskBytes: number;
+  networkRxBytes: number;
+  networkTxBytes: number;
+  uptimeMs: number;
+  receivedAt: string;
+}
+
+export type PowerSignal = 'start' | 'stop' | 'restart' | 'kill';
+
+export interface WebSocketCredentialsResponse {
+  data: {
+    token: string;
+    socket: string;
+  };
+}
+
+export interface FileAttributes {
+  name: string;
+  mode?: string;
+  mode_bits?: string;
+  size?: number;
+  is_file?: boolean;
+  is_symlink?: boolean;
+  mimetype?: string;
+  created_at?: string;
+  modified_at?: string;
+}
+
+export interface FileEntry {
+  path: string;
+  parentPath: string;
+  name: string;
+  size: number;
+  isFile: boolean;
+  isSymlink: boolean;
+  mimeType: string;
+  mode: string;
+  modeBits: string;
+  createdAt: string | null;
+  modifiedAt: string | null;
+  isArchive: boolean;
+  isLikelyEditable: boolean;
+}
+
+export interface SignedUrlResponse {
+  object: 'signed_url';
+  attributes: {
+    url: string;
+  };
+}
+
+export interface SignedUrlDescription {
+  host: string;
+  protocol: string;
+  path: string;
+  hasCredentialQuery: boolean;
+}
+
+export interface BackupAttributes {
+  uuid: string;
+  is_successful: boolean;
+  is_locked: boolean;
+  name: string;
+  ignored_files?: string[];
+  checksum?: string | null;
+  bytes?: number;
+  created_at: string;
+  completed_at?: string | null;
+}
+
+export interface ServerBackup {
+  uuid: string;
+  name: string;
+  state: 'creating' | 'completed' | 'failed';
+  isSuccessful: boolean;
+  isLocked: boolean;
+  ignoredFiles: string[];
+  checksum: string | null;
+  sizeBytes: number;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface BackupPage {
+  backups: ServerBackup[];
+  backupCount: number;
+  total: number;
+  currentPage: number;
+  totalPages: number;
+}
+
+export interface StartupVariableAttributes {
+  name: string;
+  description: string;
+  env_variable: string;
+  default_value: string;
+  server_value: string;
+  is_editable: boolean;
+  rules: string;
+}
+
+export interface StartupVariable {
+  name: string;
+  description: string;
+  environmentKey: string;
+  defaultValue: string;
+  serverValue: string;
+  isEditable: boolean;
+  rules: string;
+}
+
+export interface StartupConfig {
+  variables: StartupVariable[];
+  startupCommand: string;
+  rawStartupCommand: string;
+  dockerImages: Record<string, string>;
+}
+
+export interface ActivityActorAttributes {
+  username?: string;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+}
+
+export interface ActivityAttributes {
+  id: string;
+  batch?: string | null;
+  event: string;
+  is_api: boolean;
+  ip?: string | null;
+  description?: string | null;
+  properties?: Record<string, unknown>;
+  has_additional_metadata?: boolean;
+  timestamp: string;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  event: string;
+  isApi: boolean;
+  ip: string | null;
+  description: string | null;
+  properties: Record<string, unknown>;
+  hasAdditionalMetadata: boolean;
+  timestamp: string;
+  actorName: string | null;
+}
+
+export interface ActivityPage {
+  entries: ActivityLogEntry[];
+  total: number;
+  currentPage: number;
+  totalPages: number;
+}
+
+export interface WingsMessage {
+  event: string;
+  args?: string[];
+}
