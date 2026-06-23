@@ -54,4 +54,103 @@ function parseBackupResource(value: unknown): ServerBackup {
 }
 
 export async function listBackups(
-// TODO: Complete implementation of src/api/backups.ts
+  client: PterodactylClient,
+  serverUuid: string,
+  page = 1,
+): Promise<BackupPage> {
+  const query = new URLSearchParams({
+    page: String(page),
+    per_page: '50',
+  });
+  const response = await client.get<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/backups?${query.toString()}`,
+  );
+  if (!isRecord(response) || !Array.isArray(response.data)) {
+    malformed('Panel returned invalid backup list.');
+  }
+  const typed = response as unknown as FractalList<BackupAttributes> & {
+    meta?: FractalList<BackupAttributes>['meta'] & { backup_count?: number };
+  };
+  const backups = typed.data.map(parseBackupResource);
+  return {
+    backups,
+    backupCount:
+      typeof typed.meta?.backup_count === 'number'
+        ? typed.meta.backup_count
+        : backups.filter((backup) => backup.state !== 'failed').length,
+    total: typed.meta?.pagination?.total ?? backups.length,
+    currentPage: typed.meta?.pagination?.current_page ?? page,
+    totalPages: typed.meta?.pagination?.total_pages ?? 1,
+  };
+}
+
+export interface CreateBackupInput {
+  name: string;
+  ignored: string;
+  isLocked: boolean;
+}
+
+export async function createBackup(
+  client: PterodactylClient,
+  serverUuid: string,
+  input: CreateBackupInput,
+): Promise<ServerBackup> {
+  const response = await client.post<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/backups`,
+    {
+      name: input.name.trim() || null,
+      ignored: input.ignored || null,
+      is_locked: input.isLocked,
+    },
+  );
+  return parseBackupResource(response);
+}
+
+export async function toggleBackupLock(
+  client: PterodactylClient,
+  serverUuid: string,
+  backupUuid: string,
+): Promise<ServerBackup> {
+  const response = await client.post<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/backups/${encodeURIComponent(backupUuid)}/lock`,
+  );
+  return parseBackupResource(response);
+}
+
+export async function deleteBackup(
+  client: PterodactylClient,
+  serverUuid: string,
+  backupUuid: string,
+): Promise<void> {
+  await client.delete<void>(
+    `/servers/${encodeURIComponent(serverUuid)}/backups/${encodeURIComponent(backupUuid)}`,
+    { responseType: 'none' },
+  );
+}
+
+export async function getBackupDownloadUrl(
+  client: PterodactylClient,
+  serverUuid: string,
+  backupUuid: string,
+): Promise<string> {
+  const response = await client.get<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/backups/${encodeURIComponent(backupUuid)}/download`,
+  );
+  if (
+    !isRecord(response) ||
+    !isRecord(response.attributes) ||
+    typeof response.attributes.url !== 'string'
+  ) {
+    malformed('Panel returned invalid backup download URL.');
+  }
+  let url: URL;
+  try {
+    url = new URL(response.attributes.url);
+  } catch {
+    malformed('Panel returned invalid backup download URL.');
+  }
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    malformed('Panel returned unsupported backup download URL.');
+  }
+  return response.attributes.url;
+}
