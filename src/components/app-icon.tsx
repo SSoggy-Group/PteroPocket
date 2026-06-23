@@ -1,7 +1,7 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { colors, radii } from '@/theme/colors';
 
+import { colors, radii } from '@/theme/colors';
 
 interface AppIconProps {
   name: SymbolViewProps['name'];
@@ -24,5 +24,47 @@ export function AppIcon({
         name={name}
         resizeMode="scaleAspectFit"
         size={size}
+        tintColor={color}
+        weight="medium"
+      />
+    ) : (
+      <Text
+        accessibilityElementsHidden
+        style={[styles.fallback, { color, fontSize: Math.max(10, size * 0.52) }]}
+      >
+        {fallback}
+      </Text>
+    );
+
+  if (!container) return icon;
+
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.container,
+        { height: size + 20, width: size + 20 } as ViewStyle,
+      ]}
+    >
+      {icon}
+    </View>
+  );
 }
-// TODO: Complete implementation of src/components/app-icon.tsx
+
+const styles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.border,
+    borderCurve: 'continuous',
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    justifyContent: 'center',
+  },
+  fallback: {
+    fontWeight: '800',
+    letterSpacing: 0.3,
+    textAlign: 'center',
+  },
+});
