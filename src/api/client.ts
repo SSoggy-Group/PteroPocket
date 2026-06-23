@@ -1,12 +1,12 @@
 import { fetch as expoFetch } from 'expo/fetch';
-import {
-import type { PanelCredentials } from '@/types/panel';
-import { redactSensitive } from '@/utils/redact';
 
+import {
   categoryForStatus,
   fallbackMessageForStatus,
   PterodactylApiError,
 } from '@/api/errors';
+import type { PanelCredentials } from '@/types/panel';
+import { redactSensitive } from '@/utils/redact';
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type ResponseType = 'json' | 'text' | 'none';
@@ -83,5 +83,155 @@ function createUrl(baseUrl: string, path: string): string {
 function parseRetryAfter(value: string | null): number | null {
   if (!value) {
     return null;
-}}
-// TODO: Complete implementation of src/api/client.ts
+  }
+
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) {
+    return Math.max(0, seconds);
+  }
+
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) {
+    return null;
+  }
+
+  return Math.max(0, Math.ceil((date - Date.now()) / 1_000));
+}
+
+async function safeErrorDetail(
+  response: Response,
+  knownSecrets: readonly string[],
+): Promise<string | null> {
+  const text = await response.text().catch(() => '');
+  if (!text) {
+    return null;
+  }
+
+  try {
+    const body = JSON.parse(text) as PterodactylErrorBody;
+    return body.errors?.[0]?.detail
+      ? redactSensitive(body.errors[0].detail, knownSecrets)
+      : null;
+  } catch {
+    return redactSensitive(text, knownSecrets).slice(0, 500);
+  }
+}
+
+export class PterodactylClient {
+  constructor(private readonly credentials: PanelCredentials) {}
+
+  private async request<T>(
+    method: HttpMethod,
+    path: string,
+    options: RequestOptions = {},
+  ): Promise<T> {
+    const controller = new AbortController();
+    const timeout = setTimeout(
+      () => controller.abort(),
+      options.timeoutMs ?? 20_000,
+    );
+
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      Authorization: `Bearer ${this.credentials.apiKey}`,
+    };
+
+    let body: string | undefined;
+    if (options.body !== undefined) {
+      if (options.contentType === 'text/plain') {
+        headers['Content-Type'] = 'text/plain';
+        body = String(options.body);
+      } else {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(options.body);
+      }
+    }
+
+    try {
+      const response = await expoFetch(createUrl(this.credentials.panelUrl, path), {
+        method,
+        headers,
+        body,
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+
+      if (response.status >= 300 && response.status < 400) {
+        throw new PterodactylApiError(
+          'Panel redirected authenticated request. Enter final canonical panel URL.',
+          'invalid-url',
+          response.status,
+        );
+      }
+
+      if (!response.ok) {
+        const detail = await safeErrorDetail(response, [
+          this.credentials.apiKey,
+        ]);
+        throw new PterodactylApiError(
+          detail ?? fallbackMessageForStatus(response.status),
+          categoryForStatus(response.status),
+          response.status,
+          parseRetryAfter(response.headers.get('retry-after')),
+        );
+      }
+
+      const responseType =
+        options.responseType ?? (response.status === 204 ? 'none' : 'json');
+      if (responseType === 'none') {
+        return undefined as T;
+      }
+      if (responseType === 'text') {
+        return (await response.text()) as T;
+      }
+
+      try {
+        return (await response.json()) as T;
+      } catch {
+        throw new PterodactylApiError(
+          'Panel returned malformed JSON.',
+          'malformed-response',
+          response.status,
+        );
+      }
+    } catch (error) {
+      if (error instanceof PterodactylApiError) {
+        throw error;
+      }
+
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw new PterodactylApiError(
+          'Panel request timed out.',
+          'timeout',
+        );
+      }
+
+      throw new PterodactylApiError(
+        'Panel could not be reached. Check URL, network, and TLS certificate.',
+        'panel-offline',
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  get<T>(path: string, options?: Omit<RequestOptions, 'body'>): Promise<T> {
+    return this.request<T>('GET', path, options);
+  }
+
+  post<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    return this.request<T>('POST', path, { ...options, body });
+  }
+
+  put<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    return this.request<T>('PUT', path, { ...options, body });
+  }
+
+  patch<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    return this.request<T>('PATCH', path, { ...options, body });
+  }
+
+  delete<T>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>('DELETE', path, options);
+  }
+}
