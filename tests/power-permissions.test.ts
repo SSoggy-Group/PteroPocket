@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+
 import { sendPowerSignal } from '@/api/pterodactyl';
 import type { PterodactylClient } from '@/api/client';
 import type { ServerDetail } from '@/types/pterodactyl';
 import { powerAvailability } from '@/utils/permissions';
-
 
 function server(overrides: Partial<ServerDetail> = {}): ServerDetail {
   return {
@@ -35,5 +35,63 @@ function server(overrides: Partial<ServerDetail> = {}): ServerDetail {
       oomDisabled: false,
     },
     featureLimits: { databases: 0, allocations: 0, backups: 0 },
-}}
-// TODO: Complete implementation of tests/power-permissions.test.ts
+    invocation: null,
+    dockerImage: null,
+    eggFeatures: [],
+    ...overrides,
+  };
+}
+
+describe('power availability', () => {
+  it('allows owner actions regardless of explicit permission list', () => {
+    expect(
+      powerAvailability(
+        server({ isOwner: true, permissions: [] }),
+        'running',
+        'restart',
+      ).allowed,
+    ).toBe(true);
+  });
+
+  it('rejects missing permission', () => {
+    expect(powerAvailability(server(), 'running', 'stop')).toEqual({
+      allowed: false,
+      reason: 'Missing control.stop permission',
+    });
+  });
+
+  it('rejects duplicate and incompatible state actions', () => {
+    expect(
+      powerAvailability(server(), 'offline', 'start', true).reason,
+    ).toBe('Another power action is pending');
+    expect(powerAvailability(server(), 'running', 'start').allowed).toBe(false);
+    expect(
+      powerAvailability(
+        server({ permissions: ['control.stop'] }),
+        'offline',
+        'kill',
+      ).allowed,
+    ).toBe(false);
+  });
+});
+
+describe('power endpoint', () => {
+  it('posts exact Client API power payload without retry behavior', async () => {
+    const calls: unknown[][] = [];
+    const client = {
+      post: async (...args: unknown[]) => {
+        calls.push(args);
+      },
+    } as unknown as PterodactylClient;
+
+    await sendPowerSignal(client, 'server uuid', 'restart');
+
+    expect(calls).toEqual([
+      [
+        '/servers/server%20uuid/power',
+        { signal: 'restart' },
+        { responseType: 'none' },
+      ],
+    ]);
+  });
+});
