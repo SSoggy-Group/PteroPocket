@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, ViewStyle } from 'react-native';
-import { colors, radii } from '@/theme/colors';
 
+import { colors, radii } from '@/theme/colors';
 
 export interface SkeletonProps {
   style?: ViewStyle | ViewStyle[];
@@ -17,5 +17,34 @@ export function Skeleton({ style, width, height, borderRadius = radii.md }: Skel
     Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, {
-}}}
-// TODO: Complete implementation of src/components/skeleton.tsx
+          toValue: 0.7,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.3,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, [opacity]);
+
+  return (
+    <Animated.View
+      style={[
+        styles.skeleton,
+        { width, height, borderRadius, opacity },
+        style,
+      ]}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  skeleton: {
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+  },
+});
