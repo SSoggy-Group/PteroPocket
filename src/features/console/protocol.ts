@@ -33,5 +33,68 @@ export function parseWingsMessage(data: unknown): WingsMessageParseResult {
     return { ok: false, reason: 'Ignored malformed WebSocket event.' };
   }
   if (
+    value.args !== undefined &&
+    (!Array.isArray(value.args) ||
+      value.args.some((argument) => typeof argument !== 'string'))
+  ) {
+    return { ok: false, reason: 'Ignored malformed WebSocket arguments.' };
+  }
+
+  return {
+    ok: true,
+    message: {
+      event: value.event,
+      args: (value.args as string[] | undefined) ?? [],
+    },
+  };
 }
-// TODO: Complete implementation of src/features/console/protocol.ts
+
+export function encodeWingsMessage(event: string, args: string[] = []): string {
+  return JSON.stringify({ event, args });
+}
+
+export function parseWingsStats(
+  input: string | undefined,
+  receivedAt = new Date().toISOString(),
+): ResourceStats | null {
+  if (!input || input.length > MAX_WEBSOCKET_MESSAGE_LENGTH) return null;
+
+  let value: unknown;
+  try {
+    value = JSON.parse(input);
+  } catch {
+    return null;
+  }
+  if (!isRecord(value)) return null;
+
+  const network = isRecord(value.network) ? value.network : {};
+  const state = normalizeProcessState(value.state);
+  return {
+    state,
+    isSuspended: false,
+    memoryBytes: finiteNonNegative(value.memory_bytes),
+    cpuAbsolutePercent: finiteNonNegative(value.cpu_absolute),
+    diskBytes: finiteNonNegative(value.disk_bytes),
+    networkRxBytes: finiteNonNegative(network.rx_bytes),
+    networkTxBytes: finiteNonNegative(network.tx_bytes),
+    uptimeMs: finiteNonNegative(value.uptime),
+    receivedAt,
+  };
+}
+
+export function normalizeProcessState(value: unknown): ProcessState {
+  if (value === 'running' || value === 'starting' || value === 'stopping') {
+    return value;
+  }
+  return 'offline';
+}
+
+function finiteNonNegative(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, value)
+    : 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
