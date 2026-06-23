@@ -1,13 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View, ScrollView, Image, Pressable, Modal, Alert, ActivityIndicator } from 'react-native';
+
 import { usePanelSession } from '@/auth/panel-session';
 import { Button, Card, Screen, ScreenScrollView, SectionHeader } from '@/components';
 import { useConsoleConnection } from '@/features/console/use-console-connection';
 import { useMinecraftPlayers, type MinecraftPlayer } from '@/hooks/use-minecraft-players';
 import { useServerDetail } from '@/hooks/use-server-detail';
 import { colors, radii, spacing } from '@/theme/colors';
-
 
 export default function PlayersScreen() {
   const router = useRouter();
@@ -156,5 +156,282 @@ export default function PlayersScreen() {
               onPress={() => execute('ban')}
               style={styles.actionButton}
               variant="danger"
+            />
+            <Button
+              disabled={!playerName.trim()}
+              label="Pardon (Unban)"
+              onPress={() => execute('pardon')}
+              style={styles.actionButton}
+              variant="secondary"
+            />
+          </View>
+
+          <SectionHeader title="Administration" />
+          <View style={styles.buttonGrid}>
+            <Button
+              disabled={!playerName.trim()}
+              label="Op (Admin)"
+              onPress={() => execute('op')}
+              style={styles.actionButton}
+              variant="primary"
+            />
+            <Button
+              disabled={!playerName.trim()}
+              label="Deop"
+              onPress={() => execute('deop')}
+              style={styles.actionButton}
+              variant="secondary"
+            />
+            <Button
+              disabled={!playerName.trim()}
+              label="Kill"
+              onPress={() => execute('kill')}
+              style={styles.actionButton}
+              variant="danger"
+            />
+          </View>
+          
+          <SectionHeader title="Misc" />
+          <View style={styles.buttonGrid}>
+            <Button
+              disabled={!playerName.trim()}
+              label="Heal"
+              onPress={() => execute('heal')}
+              style={styles.actionButton}
+              variant="secondary"
+            />
+            <Button
+              disabled={!playerName.trim()}
+              label="Clear Inv"
+              onPress={() => execute('clear')}
+              style={styles.actionButton}
+              variant="secondary"
+            />
+          </View>
+        </Card>
+      </ScreenScrollView>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setSelectedPlayer(null)}
+        transparent
+        visible={selectedPlayer !== null}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedPlayer(null)}>
+          <Pressable
+            accessibilityViewIsModal
+            onPress={(event) => event.stopPropagation()}
+            style={styles.modalCard}
+          >
+            {selectedPlayer && (
+              <>
+                <View style={styles.modalHeader}>
+                  <Image 
+                    source={{ uri: `https://crafatar.com/avatars/${selectedPlayer.uuid}?size=256&overlay` }} 
+                    style={styles.modalAvatar} 
+                  />
+                  <Text style={styles.modalTitle}>{selectedPlayer.name}</Text>
+                </View>
+                
+                <View style={styles.buttonGrid}>
+                  <Button
+                    fullWidth={false}
+                    label="Kick"
+                    onPress={() => executeSpecific('kick', selectedPlayer.name)}
+                    style={styles.actionButton}
+                    variant="secondary"
+                  />
+                  <Button
+                    fullWidth={false}
+                    label="Ban"
+                    onPress={() => executeSpecific('ban', selectedPlayer.name)}
+                    style={styles.actionButton}
+                    variant="danger"
+                  />
+                  <Button
+                    fullWidth={false}
+                    label="Op"
+                    onPress={() => executeSpecific('op', selectedPlayer.name)}
+                    style={styles.actionButton}
+                    variant="primary"
+                  />
+                  <Button
+                    fullWidth={false}
+                    label="Deop"
+                    onPress={() => executeSpecific('deop', selectedPlayer.name)}
+                    style={styles.actionButton}
+                    variant="secondary"
+                  />
+                  <Button
+                    fullWidth={false}
+                    label="Kill"
+                    onPress={() => executeSpecific('kill', selectedPlayer.name)}
+                    style={styles.actionButton}
+                    variant="danger"
+                  />
+                  <Button
+                    fullWidth={false}
+                    label="Heal"
+                    onPress={() => executeSpecific('heal', selectedPlayer.name)}
+                    style={styles.actionButton}
+                    variant="secondary"
+                  />
+                </View>
+
+                <Button
+                  fullWidth={true}
+                  label="Cancel"
+                  onPress={() => setSelectedPlayer(null)}
+                  variant="ghost"
+                />
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </Screen>
+  );
 }
-// TODO: Complete implementation of app/servers/[serverUuid]/players.tsx
+
+const styles = StyleSheet.create({
+  card: {
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
+  skeletonChip: {
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    alignItems: 'center',
+    width: 80,
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    opacity: 0.5,
+  },
+  skeletonAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+    backgroundColor: colors.borderStrong,
+  },
+  skeletonText: {
+    width: 60,
+    height: 12,
+    borderRadius: radii.sm,
+    backgroundColor: colors.borderStrong,
+    marginTop: 2,
+  },
+  feedbackSuccess: {
+    backgroundColor: 'rgba(54, 197, 163, 0.1)',
+    borderColor: colors.success,
+    padding: spacing.md,
+  },
+  feedbackError: {
+    backgroundColor: 'rgba(235, 87, 87, 0.1)',
+    borderColor: colors.danger,
+    padding: spacing.md,
+  },
+  feedbackSuccessText: {
+    color: colors.success,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  feedbackErrorText: {
+    color: colors.danger,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  header: {
+    gap: spacing.xs,
+  },
+  title: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+  },
+  description: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  input: {
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.borderStrong,
+    borderCurve: 'continuous',
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    color: colors.text,
+    fontSize: 16,
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  buttonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  actionButton: {
+    flexBasis: '45%',
+    flexGrow: 1,
+  },
+  avatarScroll: {
+    gap: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  playerChip: {
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    alignItems: 'center',
+    width: 80,
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  avatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+  },
+  playerName: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  modalBackdrop: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderCurve: 'continuous',
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    gap: spacing.lg,
+    maxWidth: 460,
+    padding: spacing.xl,
+    width: '100%',
+  },
+  modalHeader: {
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  modalAvatar: {
+    width: 80,
+    height: 80,
+    borderRadius: radii.sm,
+  },
+  modalTitle: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '700',
+  },
+});
