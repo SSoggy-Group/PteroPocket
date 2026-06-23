@@ -2,19 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import {
-import {
-import { apiErrorMessage } from '@/api/errors';
-import { usePanelSession } from '@/auth/panel-session';
-import { Button, Card, ErrorNotice, Screen, Skeleton, StatusBadge } from '@/components';
-import { AppIcon } from '@/components/app-icon';
-import {
-import {
-import { usePanelClient } from '@/hooks/use-panel-client';
-import { useServerDetail } from '@/hooks/use-server-detail';
-import { colors, radii, spacing } from '@/theme/colors';
-import type { FileEntry } from '@/types/pterodactyl';
-import { formatBytes } from '@/utils/format';
-import { hasPermission } from '@/utils/permissions';
   Alert,
   FlatList,
   Modal,
@@ -26,6 +13,7 @@ import { hasPermission } from '@/utils/permissions';
   View,
 } from 'react-native';
 
+import {
   compressEntries,
   createFolder,
   decompressEntry,
@@ -33,15 +21,27 @@ import { hasPermission } from '@/utils/permissions';
   listDirectory,
   renameEntry,
 } from '@/api/files';
+import { apiErrorMessage } from '@/api/errors';
+import { usePanelSession } from '@/auth/panel-session';
+import { Button, Card, ErrorNotice, Screen, Skeleton, StatusBadge } from '@/components';
+import { AppIcon } from '@/components/app-icon';
+import {
   normalizeDirectoryPath,
   parentDirectory,
   validateFileName,
 } from '@/features/files/paths';
+import {
   downloadAndShareFile,
   pickUploadFile,
   uploadPickedFile,
   type PickedUpload,
 } from '@/features/files/transfers';
+import { usePanelClient } from '@/hooks/use-panel-client';
+import { useServerDetail } from '@/hooks/use-server-detail';
+import { colors, radii, spacing } from '@/theme/colors';
+import type { FileEntry } from '@/types/pterodactyl';
+import { formatBytes } from '@/utils/format';
+import { hasPermission } from '@/utils/permissions';
 
 type FormMode = 'create-folder' | 'rename' | null;
 
@@ -348,5 +348,624 @@ function FilesContent({ serverUuid }: { serverUuid: string }) {
           ],
         );
         return;
-}}}}
-// TODO: Complete implementation of app/servers/[serverUuid]/files.tsx
+      }
+      uploadMutation.mutate(picked);
+    } catch (error) {
+      Alert.alert('Could not select file', apiErrorMessage(error));
+    }
+  };
+
+  const transferBusy = uploadMutation.isPending || downloadMutation.isPending;
+
+  if (!credentials) return <Redirect href="/" />;
+
+  return (
+    <Screen>
+      <FlatList
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        data={files}
+        keyExtractor={(file) => file.path}
+        keyboardDismissMode="on-drag"
+        refreshControl={
+          <RefreshControl
+            refreshing={directoryQuery.isRefetching}
+            tintColor={colors.primary}
+            onRefresh={() => void directoryQuery.refetch()}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Card>
+              <View style={styles.pathRow}>
+                <Button
+                  disabled={directory === '/'}
+                  fullWidth={false}
+                  label="Up"
+                  onPress={() => openDirectory(parentDirectory(directory))}
+                  size="compact"
+                  variant="secondary"
+                />
+                <Text numberOfLines={2} selectable style={styles.path}>
+                  {directory}
+                </Text>
+              </View>
+              <TextInput
+                accessibilityLabel="Search current folder"
+                autoCapitalize="none"
+                autoCorrect={false}
+                onChangeText={setSearch}
+                placeholder="Search current folder"
+                placeholderTextColor={colors.textMuted}
+                style={styles.search}
+                value={search}
+              />
+              <View style={styles.headerActions}>
+                {canCreate ? (
+                  <>
+                    <Button
+                      disabled={transferBusy}
+                      fullWidth={false}
+                      label="Upload"
+                      onPress={() => void startUpload()}
+                      size="compact"
+                    />
+                    <Button
+                      fullWidth={false}
+                      label="New folder"
+                      onPress={() => {
+                        setFormMode('create-folder');
+                        setFormValue('');
+                      }}
+                      size="compact"
+                      variant="secondary"
+                    />
+                  </>
+                ) : null}
+                <StatusBadge
+                  compact
+                  label={`${directoryQuery.data?.length ?? 0} items`}
+                  status="info"
+                />
+              </View>
+            </Card>
+
+            {selectedEntries.length > 0 ? (
+              <Card style={styles.selectionCard}>
+                <Text style={styles.selectionTitle}>
+                  {selectedEntries.length} selected
+                </Text>
+                <View style={styles.selectionActions}>
+                  {selectedEntries.length === 1 && canUpdate ? (
+                    <Button
+                      fullWidth={false}
+                      label="Rename"
+                      onPress={() => {
+                        setFormMode('rename');
+                        setFormValue(selectedEntries[0]?.name ?? '');
+                      }}
+                      size="compact"
+                      variant="secondary"
+                    />
+                  ) : null}
+                  {selectedEntries.length === 1 &&
+                  selectedEntries[0]?.isFile &&
+                  canReadContent ? (
+                    <Button
+                      disabled={transferBusy}
+                      fullWidth={false}
+                      label="Download"
+                      loading={downloadMutation.isPending}
+                      onPress={() =>
+                        selectedEntries[0] &&
+                        downloadMutation.mutate(selectedEntries[0])
+                      }
+                      size="compact"
+                      variant="secondary"
+                    />
+                  ) : null}
+                  {canArchive ? (
+                    <Button
+                      fullWidth={false}
+                      label="Compress"
+                      loading={
+                        mutation.isPending &&
+                        mutation.variables?.type === 'compress'
+                      }
+                      onPress={() =>
+                        mutation.mutate({
+                          type: 'compress',
+                          files: selectedEntries.map((file) => file.name),
+                        })
+                      }
+                      size="compact"
+                      variant="secondary"
+                    />
+                  ) : null}
+                  {selectedEntries.length === 1 &&
+                  selectedEntries[0]?.isArchive &&
+                  canCreate ? (
+                    <Button
+                      fullWidth={false}
+                      label="Extract"
+                      onPress={() =>
+                        selectedEntries[0] &&
+                        confirmDecompress(selectedEntries[0])
+                      }
+                      size="compact"
+                      variant="secondary"
+                    />
+                  ) : null}
+                  {canDelete ? (
+                    <Button
+                      fullWidth={false}
+                      label="Delete"
+                      onPress={confirmDelete}
+                      size="compact"
+                      variant="danger"
+                    />
+                  ) : null}
+                  <Button
+                    fullWidth={false}
+                    label="Cancel"
+                    onPress={() => setSelected(new Set())}
+                    size="compact"
+                    variant="ghost"
+                  />
+                </View>
+              </Card>
+            ) : null}
+
+            {feedback ? (
+              <Card style={styles.successCard}>
+                <Text selectable style={styles.successText}>
+                  {feedback}
+                </Text>
+              </Card>
+            ) : null}
+            {transferProgress ? (
+              <Card style={styles.transferCard}>
+                <Text selectable style={styles.transferTitle}>
+                  {transferProgress.label}
+                </Text>
+                <View style={styles.progressTrack}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width:
+                          transferProgress.total > 0
+                            ? `${Math.min(
+                                100,
+                                (transferProgress.current /
+                                  transferProgress.total) *
+                                  100,
+                              )}%`
+                            : '8%',
+                      },
+                    ]}
+                  />
+                </View>
+                <View style={styles.transferRow}>
+                  <Text selectable style={styles.transferMeta}>
+                    {formatBytes(transferProgress.current)}
+                    {transferProgress.total > 0
+                      ? ` / ${formatBytes(transferProgress.total)}`
+                      : ''}
+                  </Text>
+                  <Button
+                    fullWidth={false}
+                    label="Cancel"
+                    onPress={() => transferController.current?.abort()}
+                    size="compact"
+                    variant="danger"
+                  />
+                </View>
+              </Card>
+            ) : null}
+            {mutation.isError ? (
+              <ErrorNotice
+                title="File action failed"
+                message={apiErrorMessage(mutation.error)}
+              />
+            ) : null}
+            {uploadMutation.isError ? (
+              <ErrorNotice
+                title="Upload failed"
+                message={apiErrorMessage(uploadMutation.error)}
+              />
+            ) : null}
+            {downloadMutation.isError ? (
+              <ErrorNotice
+                title="Download failed"
+                message={apiErrorMessage(downloadMutation.error)}
+              />
+            ) : null}
+            {directoryQuery.isError ? (
+              <ErrorNotice
+                title="Could not load folder"
+                message={apiErrorMessage(directoryQuery.error)}
+                onRetry={() => void directoryQuery.refetch()}
+              />
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          directoryQuery.isLoading ? (
+            <View style={{ gap: 1 }}>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map(key => (
+                <View key={key} style={[styles.fileRow, { backgroundColor: colors.surface }]}>
+                  <Skeleton height={24} width={24} borderRadius={4} />
+                  <View style={styles.fileCopy}>
+                    <Skeleton height={16} width="40%" />
+                    <Skeleton height={12} width="25%" style={{ marginTop: 2 }} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : !directoryQuery.isError ? (
+            <Card>
+              <Text style={styles.emptyTitle}>
+                {search ? 'No matching files' : 'This folder is empty'}
+              </Text>
+            </Card>
+          ) : null
+        }
+        renderItem={({ item }) => {
+          const isSelected = selected.has(item.name);
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              onLongPress={() => toggleSelection(item.name)}
+              onPress={() => handleEntryPress(item)}
+              style={({ pressed }) => [
+                styles.fileRow,
+                isSelected && styles.fileRowSelected,
+                pressed && styles.fileRowPressed,
+              ]}
+            >
+              <View style={[styles.fileIcon, !item.isFile && { backgroundColor: 'transparent' }]}>
+                {getFileIcon(item)}
+              </View>
+              <View style={styles.fileCopy}>
+                <Text numberOfLines={2} style={styles.fileName}>
+                  {item.name}
+                </Text>
+                <Text selectable style={styles.fileMeta}>
+                  {item.isFile ? formatBytes(item.size) : 'Folder'}
+                  {item.modifiedAt
+                    ? ` · ${new Date(item.modifiedAt).toLocaleString()}`
+                    : ''}
+                </Text>
+              </View>
+              <Text style={styles.chevron}>
+                {isSelected ? '✓' : item.isFile ? '›' : '→'}
+              </Text>
+            </Pressable>
+          );
+        }}
+        showsVerticalScrollIndicator={false}
+      />
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setFormMode(null)}
+        transparent
+        visible={formMode !== null}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setFormMode(null)}>
+          <Pressable
+            onPress={(event) => event.stopPropagation()}
+            style={styles.modalCard}
+          >
+            <Text style={styles.modalTitle}>
+              {formMode === 'create-folder' ? 'Create folder' : 'Rename item'}
+            </Text>
+            <TextInput
+              accessibilityLabel="File or folder name"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus
+              onChangeText={setFormValue}
+              placeholder="Name"
+              placeholderTextColor={colors.textMuted}
+              style={styles.modalInput}
+              value={formValue}
+            />
+            <View style={styles.modalActions}>
+              <Button
+                fullWidth={false}
+                label="Cancel"
+                onPress={() => setFormMode(null)}
+                style={styles.modalButton}
+                variant="secondary"
+              />
+              <Button
+                disabled={!formValue.trim()}
+                fullWidth={false}
+                label={formMode === 'create-folder' ? 'Create' : 'Rename'}
+                loading={mutation.isPending}
+                onPress={submitForm}
+                style={styles.modalButton}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setDeleteVisible(false)}
+        transparent
+        visible={deleteVisible}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setDeleteVisible(false)}
+        >
+          <Pressable
+            onPress={(event) => event.stopPropagation()}
+            style={styles.modalCard}
+          >
+            <Text style={styles.deleteTitle}>
+              Delete {selectedEntries.length} item
+              {selectedEntries.length === 1 ? '' : 's'}?
+            </Text>
+            <Text selectable style={styles.deleteText}>
+              {selectedEntries
+                .slice(0, 4)
+                .map((file) => file.name)
+                .join(', ')}
+              {selectedEntries.length > 4
+                ? ` and ${selectedEntries.length - 4} more`
+                : ''}
+              {'\n\n'}This cannot be undone. Type{' '}
+              {selectedEntries.length === 1
+                ? selectedEntries[0]?.name
+                : 'DELETE'}{' '}
+              to confirm.
+            </Text>
+            <TextInput
+              accessibilityLabel="Confirm file deletion"
+              autoCapitalize="none"
+              autoCorrect={false}
+              onChangeText={setDeleteInput}
+              placeholder={
+                selectedEntries.length === 1
+                  ? selectedEntries[0]?.name
+                  : 'DELETE'
+              }
+              placeholderTextColor={colors.textMuted}
+              style={styles.modalInput}
+              value={deleteInput}
+            />
+            <View style={styles.modalActions}>
+              <Button
+                fullWidth={false}
+                label="Cancel"
+                onPress={() => setDeleteVisible(false)}
+                style={styles.modalButton}
+                variant="secondary"
+              />
+              <Button
+                disabled={
+                  deleteInput !==
+                  (selectedEntries.length === 1
+                    ? selectedEntries[0]?.name
+                    : 'DELETE')
+                }
+                disabledReason="Type confirmation exactly"
+                fullWidth={false}
+                label="Delete"
+                loading={
+                  mutation.isPending && mutation.variables?.type === 'delete'
+                }
+                onPress={() => {
+                  const names = selectedEntries.map((file) => file.name);
+                  setDeleteVisible(false);
+                  mutation.mutate({ type: 'delete', files: names });
+                }}
+                style={styles.modalButton}
+                variant="danger"
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  chevron: {
+    color: colors.primary,
+    fontSize: 22,
+    fontWeight: '600',
+  },
+  content: {
+    alignSelf: 'center',
+    flexGrow: 1,
+    gap: 1,
+    maxWidth: 720,
+    padding: spacing.lg,
+    width: '100%',
+  },
+  deleteText: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  deleteTitle: {
+    color: colors.danger,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  emptyTitle: {
+    color: colors.textSecondary,
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  fileCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  fileIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radii.sm,
+    height: 42,
+    justifyContent: 'center',
+    width: 42,
+  },
+  fileMeta: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  fileName: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  fileRow: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.md,
+    minHeight: 68,
+    padding: spacing.md,
+  },
+  fileRowPressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  fileRowSelected: {
+    backgroundColor: '#4F8CFF18',
+    borderColor: colors.primary,
+  },
+  header: {
+    gap: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  headerActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    justifyContent: 'space-between',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  modalBackdrop: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalButton: {
+    flex: 1,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderCurve: 'continuous',
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    gap: spacing.lg,
+    maxWidth: 420,
+    padding: spacing.xl,
+    width: '100%',
+  },
+  modalInput: {
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.borderStrong,
+    borderCurve: 'continuous',
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    color: colors.text,
+    fontSize: 16,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+  },
+  modalTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  path: {
+    color: colors.text,
+    flex: 1,
+    fontFamily: 'monospace',
+    fontSize: 13,
+  },
+  pathRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  progressFill: {
+    backgroundColor: colors.primary,
+    borderRadius: 999,
+    height: '100%',
+  },
+  progressTrack: {
+    backgroundColor: colors.border,
+    borderRadius: 999,
+    height: 5,
+    overflow: 'hidden',
+  },
+  search: {
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.border,
+    borderCurve: 'continuous',
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    color: colors.text,
+    fontSize: 15,
+    minHeight: 46,
+    paddingHorizontal: spacing.md,
+  },
+  selectionActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  selectionCard: {
+    borderColor: colors.primary,
+  },
+  selectionTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  successCard: {
+    borderColor: colors.success,
+  },
+  successText: {
+    color: colors.success,
+    fontSize: 14,
+  },
+  transferCard: {
+    borderColor: colors.info,
+  },
+  transferMeta: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  transferRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  transferTitle: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});
