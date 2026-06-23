@@ -7,5 +7,19 @@ export const queryClient = new QueryClient({
       retry: (failureCount, error) => {
         const status =
           error && typeof error === 'object' && 'status' in error
-}}}}
-// TODO: Complete implementation of src/api/query-client.ts
+            ? (error.status as number | null)
+            : null;
+
+        if (status === 401 || status === 403 || status === 404 || status === 429) {
+          return false;
+        }
+
+        return failureCount < 1;
+      },
+      refetchOnWindowFocus: false,
+    },
+    mutations: {
+      retry: false,
+    },
+  },
+});
