@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+
+# Metro
+.metro/
+
+# macOS
+.DS_Store
+
+# local env files
+.env
+.env*.local
+
+# Tests
+coverage/
