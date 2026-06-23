@@ -15,4 +15,36 @@ function replaceKnownSecret(text: string, secret: string): string {
 export function redactSensitive(
   value: unknown,
   knownSecrets: readonly string[] = [],
-// TODO: Complete implementation of src/utils/redact.ts
+): string {
+  let text: string;
+
+  if (value instanceof Error) {
+    text = value.message;
+  } else if (typeof value === 'string') {
+    text = value;
+  } else {
+    try {
+      text = JSON.stringify(value);
+    } catch {
+      text = String(value);
+    }
+  }
+
+  for (const secret of knownSecrets) {
+    text = replaceKnownSecret(text, secret);
+  }
+
+  return text
+    .replace(CLIENT_KEY_PATTERN, '[REDACTED_CLIENT_KEY]')
+    .replace(APPLICATION_KEY_PATTERN, '[REDACTED_APPLICATION_KEY]')
+    .replace(BEARER_PATTERN, 'Bearer [REDACTED]')
+    .replace(TOKEN_QUERY_PATTERN, '$1[REDACTED]');
+}
+
+export function truncateSafe(text: string, maxLength = 2_000): string {
+  if (text.length <= maxLength) {
+    return text;
+  }
+
+  return `${text.slice(0, maxLength)}… [truncated]`;
+}
