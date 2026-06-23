@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
 
+import {
   joinServerPath,
   normalizeDirectoryPath,
   parentDirectory,
@@ -10,5 +10,22 @@ import {
 describe('server file paths', () => {
   it('normalizes traversal without escaping root', () => {
     expect(normalizeDirectoryPath('/plugins/../config')).toBe('/config');
-}}
-// TODO: Complete implementation of tests/file-paths.test.ts
+    expect(normalizeDirectoryPath('../../')).toBe('/');
+  });
+
+  it('joins only single safe path segments', () => {
+    expect(joinServerPath('/plugins', 'example.jar')).toBe(
+      '/plugins/example.jar',
+    );
+    expect(() => joinServerPath('/', '../secret')).toThrow();
+    expect(() => joinServerPath('/', 'nested/file')).toThrow();
+  });
+
+  it('splits and resolves parents', () => {
+    expect(parentDirectory('/plugins/config')).toBe('/plugins');
+    expect(splitServerPath('/plugins/config.yml')).toEqual({
+      directory: '/plugins',
+      name: 'config.yml',
+    });
+  });
+});
