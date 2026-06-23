@@ -1,3 +1,5 @@
 import { Redirect } from 'expo-router';
 
-// TODO: Implement remaining logic for app/dashboard.tsx
+export default function DashboardRedirect() {
+  return <Redirect href="/servers" />;
+}
