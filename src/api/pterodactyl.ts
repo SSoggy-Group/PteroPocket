@@ -1,7 +1,6 @@
 import { PterodactylClient } from '@/api/client';
 import { listDirectory } from '@/api/files';
 import type {
-import { PterodactylApiError } from '@/api/errors';
   AllocationAttributes,
   FileEntry,
   FractalList,
@@ -17,6 +16,7 @@ import { PterodactylApiError } from '@/api/errors';
   SignedUrlDescription,
   WebSocketCredentialsResponse,
 } from '@/types/pterodactyl';
+import { PterodactylApiError } from '@/api/errors';
 
 function malformed(message: string): never {
   throw new PterodactylApiError(message, 'malformed-response');
@@ -124,5 +124,230 @@ export function normalizeServerDetail(
   const allocations = allocationItems
     .filter(
       (allocation) =>
+        typeof allocation.attributes?.ip === 'string' &&
+        typeof allocation.attributes?.port === 'number',
+    )
+    .map(normalizeAllocation);
+
+  return {
+    ...summary,
+    isOwner:
+      item.meta?.is_server_owner === true ||
+      attributes.server_owner === true,
+    permissions: Array.isArray(item.meta?.user_permissions)
+      ? item.meta.user_permissions.filter(
+          (permission): permission is string => typeof permission === 'string',
+        )
+      : [],
+    allocations,
+    primaryAllocation:
+      allocations.find((allocation) => allocation.isPrimary) ??
+      allocations[0] ??
+      null,
+    sftpHost:
+      typeof attributes.sftp_details?.ip === 'string'
+        ? attributes.sftp_details.ip
+        : null,
+    sftpPort:
+      typeof attributes.sftp_details?.port === 'number'
+        ? attributes.sftp_details.port
+        : null,
+    limits: {
+      memoryMiB: finiteNonNegative(attributes.limits?.memory),
+      swapMiB: finiteNonNegative(attributes.limits?.swap),
+      diskMiB: finiteNonNegative(attributes.limits?.disk),
+      ioWeight: finiteNonNegative(attributes.limits?.io),
+      cpuPercent: finiteNonNegative(attributes.limits?.cpu),
+      threads: attributes.limits?.threads ?? null,
+      oomDisabled: attributes.limits?.oom_disabled === true,
+    },
+    featureLimits: {
+      databases: finiteNonNegative(attributes.feature_limits?.databases),
+      allocations: finiteNonNegative(attributes.feature_limits?.allocations),
+      backups: finiteNonNegative(attributes.feature_limits?.backups),
+    },
+    invocation:
+      typeof attributes.invocation === 'string' ? attributes.invocation : null,
+    dockerImage:
+      typeof attributes.docker_image === 'string'
+        ? attributes.docker_image
+        : null,
+    eggFeatures: Array.isArray(attributes.egg_features)
+      ? attributes.egg_features.filter(
+          (feature): feature is string => typeof feature === 'string',
+        )
+      : [],
+  };
 }
-// TODO: Complete implementation of src/api/pterodactyl.ts
+
+export async function getServerDetails(
+  client: PterodactylClient,
+  serverUuid: string,
+): Promise<ServerDetail> {
+  const response = await client.get<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}`,
+  );
+  if (
+    !isRecord(response) ||
+    !isRecord(response.attributes) ||
+    typeof response.attributes.uuid !== 'string' ||
+    typeof response.attributes.identifier !== 'string' ||
+    typeof response.attributes.name !== 'string'
+  ) {
+    malformed('Panel returned invalid server details.');
+  }
+
+  return normalizeServerDetail(
+    response as unknown as FractalResource<ServerAttributes>,
+  );
+}
+
+function processState(value: unknown): ResourceStats['state'] {
+  if (value === 'running' || value === 'starting' || value === 'stopping') {
+    return value;
+  }
+  return 'offline';
+}
+
+export function normalizeResourceStats(
+  item: FractalResource<ResourceAttributes>,
+  receivedAt = new Date().toISOString(),
+): ResourceStats {
+  const attributes = item.attributes;
+  const resources = attributes.resources ?? {};
+  return {
+    state: processState(attributes.current_state),
+    isSuspended: attributes.is_suspended === true,
+    memoryBytes: finiteNonNegative(resources.memory_bytes),
+    cpuAbsolutePercent: finiteNonNegative(resources.cpu_absolute),
+    diskBytes: finiteNonNegative(resources.disk_bytes),
+    networkRxBytes: finiteNonNegative(resources.network_rx_bytes),
+    networkTxBytes: finiteNonNegative(resources.network_tx_bytes),
+    uptimeMs: finiteNonNegative(resources.uptime),
+    receivedAt,
+  };
+}
+
+export async function getServerResources(
+  client: PterodactylClient,
+  serverUuid: string,
+): Promise<ResourceStats> {
+  const response = await client.get<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/resources`,
+  );
+  if (!isRecord(response) || !isRecord(response.attributes)) {
+    malformed('Panel returned invalid resource statistics.');
+  }
+  return normalizeResourceStats(
+    response as unknown as FractalResource<ResourceAttributes>,
+  );
+}
+
+export async function sendPowerSignal(
+  client: PterodactylClient,
+  serverUuid: string,
+  signal: PowerSignal,
+): Promise<void> {
+  await client.post<void>(
+    `/servers/${encodeURIComponent(serverUuid)}/power`,
+    { signal },
+    { responseType: 'none' },
+  );
+}
+
+export async function getWebSocketCredentials(
+  client: PterodactylClient,
+  serverUuid: string,
+): Promise<WebSocketCredentialsResponse> {
+  const response = await client.get<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/websocket`,
+  );
+  if (
+    !isRecord(response) ||
+    !isRecord(response.data) ||
+    typeof response.data.token !== 'string' ||
+    typeof response.data.socket !== 'string'
+  ) {
+    malformed('Panel returned invalid WebSocket credentials.');
+  }
+
+  let socketUrl: URL;
+  try {
+    socketUrl = new URL(response.data.socket);
+  } catch {
+    malformed('Panel returned invalid WebSocket URL.');
+  }
+  if (!['ws:', 'wss:'].includes(socketUrl.protocol)) {
+    malformed('Panel returned unsupported WebSocket URL.');
+  }
+
+  return response as unknown as WebSocketCredentialsResponse;
+}
+
+export async function listFiles(
+  client: PterodactylClient,
+  serverUuid: string,
+  directory: string,
+): Promise<FileEntry[]> {
+  return listDirectory(client, serverUuid, directory);
+}
+
+export async function getFileDownloadUrlDescription(
+  client: PterodactylClient,
+  serverUuid: string,
+  file: string,
+): Promise<SignedUrlDescription> {
+  const query = new URLSearchParams({ file }).toString();
+  const response = await client.get<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/download?${query}`,
+  );
+  return describeSignedUrl(extractSignedUrl(response));
+}
+
+export async function getFileUploadUrlDescription(
+  client: PterodactylClient,
+  serverUuid: string,
+): Promise<SignedUrlDescription> {
+  const response = await client.get<unknown>(
+    `/servers/${encodeURIComponent(serverUuid)}/files/upload`,
+  );
+  return describeSignedUrl(extractSignedUrl(response));
+}
+
+export function describeSignedUrl(url: string): SignedUrlDescription {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    malformed('Panel returned invalid signed URL.');
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    malformed('Panel returned unsupported signed URL.');
+  }
+  const credentialKeys = [
+    'token',
+    'jwt',
+    'signature',
+    'x-amz-signature',
+    'x-amz-credential',
+  ];
+
+  return {
+    host: parsed.host,
+    protocol: parsed.protocol.replace(':', ''),
+    path: parsed.pathname,
+    hasCredentialQuery: credentialKeys.some((key) => parsed.searchParams.has(key)),
+  };
+}
+
+function extractSignedUrl(response: unknown): string {
+  if (
+    !isRecord(response) ||
+    !isRecord(response.attributes) ||
+    typeof response.attributes.url !== 'string'
+  ) {
+    malformed('Panel returned invalid signed URL response.');
+  }
+
+  return response.attributes.url;
+}
