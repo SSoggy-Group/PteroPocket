@@ -1,15 +1,6 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePanelSession } from '@/auth/panel-session';
-import { Button, Card, ErrorNotice, Screen, StatusBadge } from '@/components';
-import {
-import { useServerDetail } from '@/hooks/use-server-detail';
-import { useServerResources } from '@/hooks/use-server-resources';
-import { colors, radii, spacing } from '@/theme/colors';
-import type { PanelCredentials } from '@/types/panel';
-import { hasPermission } from '@/utils/permissions';
   FlatList,
   KeyboardAvoidingView,
   Pressable,
@@ -18,11 +9,20 @@ import { hasPermission } from '@/utils/permissions';
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { usePanelSession } from '@/auth/panel-session';
+import { Button, Card, ErrorNotice, Screen, StatusBadge } from '@/components';
+import {
   type ConsoleConnectionPhase,
   type ConsoleLine,
   useConsoleConnection,
 } from '@/features/console';
+import { useServerDetail } from '@/hooks/use-server-detail';
+import { useServerResources } from '@/hooks/use-server-resources';
+import { colors, radii, spacing } from '@/theme/colors';
+import type { PanelCredentials } from '@/types/panel';
+import { hasPermission } from '@/utils/permissions';
 
 function phaseBadge(phase: ConsoleConnectionPhase) {
   switch (phase) {
@@ -146,5 +146,257 @@ function ConsoleContent({
             >
               <Text style={styles.toolbarButtonText}>Clear</Text>
             </Pressable>
+          </View>
+        </View>
+
+        {!canConnect && server ? (
+          <View style={styles.noticeWrap}>
+            <ErrorNotice
+              title="Console permission missing"
+              message="Account needs websocket.connect permission for this server."
+            />
+          </View>
+        ) : null}
+
+        {consoleConnection.state.error ? (
+          <View style={styles.noticeWrap}>
+            <ErrorNotice
+              title="Console connection problem"
+              message={consoleConnection.state.error}
+              onRetry={consoleConnection.reconnect}
+            />
+          </View>
+        ) : null}
+
+        {consoleConnection.state.phase === 'reconnecting' ? (
+          <Text selectable style={styles.reconnectText}>
+            Reconnect attempt {consoleConnection.state.reconnectAttempt}
+          </Text>
+        ) : null}
+
+        <Card padding="none" style={styles.terminal} tone="console">
+          <FlatList
+            ref={listRef}
+            contentContainerStyle={styles.consoleContent}
+            contentInsetAdjustmentBehavior="automatic"
+            data={consoleConnection.state.lines}
+            keyExtractor={(line) => String(line.id)}
+            ListEmptyComponent={
+              <Text selectable style={styles.emptyText}>
+                {canConnect
+                  ? 'Connecting… console output appears here.'
+                  : 'Console unavailable for this account.'}
+              </Text>
+            }
+            onContentSizeChange={() => {
+              if (autoScroll) {
+                listRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
+            onScroll={(event) => {
+              const { contentOffset, contentSize, layoutMeasurement } =
+                event.nativeEvent;
+              const distance =
+                contentSize.height -
+                layoutMeasurement.height -
+                contentOffset.y;
+              if (distance > 80 && autoScroll) setAutoScroll(false);
+            }}
+            renderItem={({ item }) => (
+              <View style={styles.lineRow}>
+                <Text selectable style={styles.timestamp}>
+                  {new Date(item.timestamp).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })}
+                </Text>
+                <Text selectable style={[styles.line, lineStyle(item.kind)]}>
+                  {item.text}
+                </Text>
+              </View>
+            )}
+            showsVerticalScrollIndicator={false}
+          />
+        </Card>
+
+        {commandError ? (
+          <Text selectable style={styles.commandError}>
+            {commandError}
+          </Text>
+        ) : null}
+        {disabledReason ? (
+          <Text selectable style={styles.disabledReason}>
+            {disabledReason}
+          </Text>
+        ) : null}
+
+        <View
+          style={[
+            styles.composer,
+            { paddingBottom: Math.max(insets.bottom, spacing.md) },
+          ]}
+        >
+          <TextInput
+            accessibilityLabel="Console command"
+            autoCapitalize="none"
+            autoCorrect={false}
+            blurOnSubmit={false}
+            editable={!composerDisabled}
+            multiline
+            onChangeText={setCommand}
+            onSubmitEditing={submitCommand}
+            placeholder="Enter server command"
+            placeholderTextColor={colors.textMuted}
+            returnKeyType="send"
+            style={styles.input}
+            value={command}
+          />
+          <Button
+            disabled={composerDisabled || command.trim().length === 0}
+            disabledReason={disabledReason ?? 'Enter command first'}
+            fullWidth={false}
+            label="Send"
+            onPress={submitCommand}
+            style={styles.sendButton}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
 }
-// TODO: Complete implementation of app/servers/[serverUuid]/console.tsx
+
+const styles = StyleSheet.create({
+  commandError: {
+    backgroundColor: '#F15B6414',
+    color: colors.danger,
+    fontSize: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  composer: {
+    alignItems: 'flex-end',
+    backgroundColor: colors.surface,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+  },
+  consoleContent: {
+    flexGrow: 1,
+    gap: 3,
+    padding: spacing.md,
+  },
+  consoleLine: {
+    color: '#D6DEE8',
+  },
+  disabledReason: {
+    color: colors.textMuted,
+    fontSize: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontFamily: 'monospace',
+    fontSize: 13,
+  },
+  errorLine: {
+    color: colors.danger,
+  },
+  flex: {
+    flex: 1,
+  },
+  input: {
+    backgroundColor: colors.console,
+    borderColor: colors.borderStrong,
+    borderCurve: 'continuous',
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    color: colors.text,
+    flex: 1,
+    fontFamily: 'monospace',
+    fontSize: 14,
+    maxHeight: 90,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  line: {
+    flex: 1,
+    fontFamily: 'monospace',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  lineRow: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  noticeWrap: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
+  pressed: {
+    opacity: 0.65,
+  },
+  reconnectText: {
+    color: colors.warning,
+    fontSize: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+  },
+  sendButton: {
+    minWidth: 76,
+  },
+  statusGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  systemLine: {
+    color: colors.info,
+  },
+  terminal: {
+    borderRadius: 0,
+    flex: 1,
+  },
+  timestamp: {
+    color: colors.textMuted,
+    fontFamily: 'monospace',
+    fontSize: 10,
+    fontVariant: ['tabular-nums'],
+    lineHeight: 18,
+  },
+  toolbar: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'space-between',
+    padding: spacing.md,
+  },
+  toolbarActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  toolbarButton: {
+    borderRadius: radii.sm,
+    minHeight: 36,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  toolbarButtonText: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  warningLine: {
+    color: colors.warning,
+  },
+});
