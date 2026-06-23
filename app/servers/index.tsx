@@ -1,13 +1,6 @@
 import { Redirect, Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
-import { apiErrorMessage } from '@/api/errors';
-import { usePanelSession } from '@/auth/panel-session';
-import {
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { useServerPages } from '@/hooks/use-server-pages';
-import { colors, radii, spacing } from '@/theme/colors';
-import type { ServerSummary } from '@/types/pterodactyl';
   FlatList,
   Pressable,
   RefreshControl,
@@ -17,6 +10,9 @@ import type { ServerSummary } from '@/types/pterodactyl';
   View,
 } from 'react-native';
 
+import { apiErrorMessage } from '@/api/errors';
+import { usePanelSession } from '@/auth/panel-session';
+import {
   AppIcon,
   Card,
   ErrorNotice,
@@ -24,6 +20,10 @@ import type { ServerSummary } from '@/types/pterodactyl';
   ServerCard,
   Skeleton,
 } from '@/components';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useServerPages } from '@/hooks/use-server-pages';
+import { colors, radii, spacing } from '@/theme/colors';
+import type { ServerSummary } from '@/types/pterodactyl';
 
 function statusFor(server: ServerSummary) {
   if (server.isSuspended) return { status: 'error' as const, label: 'Suspended' };
@@ -101,5 +101,177 @@ export default function ServersScreen() {
                   {new URL(credentials.panelUrl).host}
                 </Text>
               </View>
-}}
-// TODO: Complete implementation of app/servers/index.tsx
+              <Text selectable style={styles.count}>
+                {total} server{total === 1 ? '' : 's'}
+              </Text>
+            </View>
+            <View style={styles.searchWrap}>
+              <AppIcon
+                color={colors.textMuted}
+                fallback="/"
+                name="magnifyingglass"
+                size={16}
+              />
+              <TextInput
+                accessibilityLabel="Search servers"
+                autoCapitalize="none"
+                autoCorrect={false}
+                onChangeText={setSearch}
+                placeholder="Find a server"
+                placeholderTextColor={colors.textMuted}
+                style={styles.search}
+                value={search}
+              />
+            </View>
+            <Text style={styles.sectionLabel}>YOUR SERVERS</Text>
+            {query.isError ? (
+              <ErrorNotice
+                title="Could not load servers"
+                message={apiErrorMessage(query.error)}
+                onRetry={() => void query.refetch()}
+              />
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          query.isLoading ? (
+            <View style={{ gap: spacing.sm }}>
+              {[1, 2, 3, 4, 5].map(key => <Skeleton key={key} height={88} borderRadius={radii.md} />)}
+            </View>
+          ) : !query.isError ? (
+            <Card>
+              <Text style={styles.emptyTitle}>
+                {debouncedSearch ? 'No matching servers' : 'No accessible servers'}
+              </Text>
+              <Text selectable style={styles.emptyBody}>
+                {debouncedSearch
+                  ? 'Try another server name.'
+                  : 'Check API key account or panel permissions.'}
+              </Text>
+            </Card>
+          ) : null
+        }
+        ListFooterComponent={
+          query.isFetchingNextPage ? (
+            <Skeleton height={88} borderRadius={radii.md} style={{ marginTop: spacing.sm }} />
+          ) : null
+        }
+        onEndReached={() => {
+          if (query.hasNextPage && !query.isFetchingNextPage) {
+            void query.fetchNextPage();
+          }
+        }}
+        onEndReachedThreshold={0.4}
+        renderItem={({ item }) => {
+          const state = statusFor(item);
+          return (
+            <ServerCard
+              description={item.description}
+              name={item.name}
+              node={item.node}
+              onPress={() =>
+                router.push({
+                  pathname: '/servers/[serverUuid]',
+                  params: { serverUuid: item.uuid },
+                })
+              }
+              resourceNote={`ID ${item.identifier}`}
+              status={state.status}
+              statusLabel={state.label}
+            />
+          );
+        }}
+        showsVerticalScrollIndicator={false}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    alignSelf: 'center',
+    flexGrow: 1,
+    gap: spacing.sm,
+    maxWidth: 720,
+    padding: spacing.lg,
+    width: '100%',
+  },
+  count: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  emptyBody: {
+    color: colors.textSecondary,
+    fontSize: 14,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  header: {
+    gap: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  headerButton: {
+    alignItems: 'center',
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  headerButtonPressed: {
+    opacity: 0.55,
+  },
+  liveDot: {
+    backgroundColor: colors.success,
+    borderRadius: 999,
+    height: 8,
+    width: 8,
+  },
+  panelContext: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm,
+    minHeight: 40,
+  },
+  panelCopy: {
+    flex: 1,
+    gap: 1,
+  },
+  panelName: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  panelUrl: {
+    color: colors.textMuted,
+    fontSize: 11,
+  },
+  search: {
+    color: colors.text,
+    flex: 1,
+    fontSize: 16,
+    minHeight: 44,
+    paddingVertical: 0,
+  },
+  searchWrap: {
+    alignItems: 'center',
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.border,
+    borderCurve: 'continuous',
+    borderRadius: radii.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+  },
+  sectionLabel: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    paddingTop: spacing.sm,
+  },
+});
