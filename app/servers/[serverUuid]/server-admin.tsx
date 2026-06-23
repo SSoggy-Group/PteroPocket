@@ -1,13 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+
 import { usePanelSession } from '@/auth/panel-session';
 import { Button, Card, Screen, ScreenScrollView, SectionHeader } from '@/components';
 import { useConsoleConnection } from '@/features/console/use-console-connection';
 import { useServerDetail } from '@/hooks/use-server-detail';
 import { colors, radii, spacing } from '@/theme/colors';
 import { isMinecraftServer } from '@/utils/game-detection';
-
 
 export default function ServerAdminScreen() {
   const { serverUuid = '' } = useLocalSearchParams<{ serverUuid: string }>();
@@ -75,5 +75,131 @@ export default function ServerAdminScreen() {
           {isMinecraft && (
             <>
               <SectionHeader title="Whitelist Management" />
-}}
-// TODO: Complete implementation of app/servers/[serverUuid]/server-admin.tsx
+              <View style={styles.inputGroup}>
+                <TextInput
+                  accessibilityLabel="Whitelist player name"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  onChangeText={setWhitelistPlayer}
+                  placeholder="Player name..."
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.input}
+                  value={whitelistPlayer}
+                />
+                <View style={styles.buttonGrid}>
+                  <Button
+                    disabled={!whitelistPlayer.trim()}
+                    label="Add"
+                    onPress={() => whitelistAction('add')}
+                    style={styles.actionButton}
+                    variant="primary"
+                  />
+                  <Button
+                    disabled={!whitelistPlayer.trim()}
+                    label="Remove"
+                    onPress={() => whitelistAction('remove')}
+                    style={styles.actionButton}
+                    variant="danger"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.buttonGrid}>
+                <Button
+                  label="Whitelist On"
+                  onPress={() => execute('whitelist on')}
+                  style={styles.actionButton}
+                  variant="primary"
+                />
+                <Button
+                  label="Whitelist Off"
+                  onPress={() => execute('whitelist off')}
+                  style={styles.actionButton}
+                  variant="secondary"
+                />
+                <Button
+                  label="Reload Whitelist"
+                  onPress={() => execute('whitelist reload')}
+                  style={styles.actionButton}
+                  variant="secondary"
+                />
+              </View>
+            </>
+          )}
+
+          <SectionHeader title="Server Control" />
+          <View style={styles.buttonGrid}>
+            <Button
+              label="Reload Configs"
+              onPress={() => execute('reload')}
+              style={styles.actionButton}
+              variant="secondary"
+            />
+            <Button
+              label="Stop Server"
+              onPress={() => execute('stop')}
+              style={styles.actionButton}
+              variant="danger"
+            />
+          </View>
+        </Card>
+      </ScreenScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
+  header: {
+    gap: spacing.xs,
+  },
+  title: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+  },
+  description: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  broadcastRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  inputGroup: {
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  input: {
+    flex: 1,
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.borderStrong,
+    borderCurve: 'continuous',
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    color: colors.text,
+    fontSize: 16,
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
+  },
+  sendButton: {
+    minHeight: 56,
+    paddingHorizontal: spacing.xl,
+  },
+  buttonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  actionButton: {
+    flexBasis: '45%',
+    flexGrow: 1,
+  },
+});
