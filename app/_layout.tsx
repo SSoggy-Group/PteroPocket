@@ -4,10 +4,10 @@ import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
+
 import { queryClient } from '@/api/query-client';
 import { PanelSessionProvider } from '@/auth/panel-session';
 import { colors } from '@/theme/colors';
-
 
 const navigationTheme = {
   ...DarkTheme,
@@ -23,5 +23,35 @@ const navigationTheme = {
 };
 
 export default function RootLayout() {
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.canvas);
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <PanelSessionProvider>
+        <ThemeProvider value={navigationTheme}>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              contentStyle: { backgroundColor: colors.canvas },
+              headerStyle: { backgroundColor: colors.canvas },
+              headerTintColor: colors.text,
+              headerShadowVisible: false,
+              headerBackButtonDisplayMode: 'minimal',
+            }}
+          >
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="add-panel" options={{ title: 'Add panel' }} />
+            <Stack.Screen
+              name="dashboard"
+              options={{ headerShown: false }}
+            />
+            <Stack.Screen name="servers" options={{ headerShown: false }} />
+            <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          </Stack>
+        </ThemeProvider>
+      </PanelSessionProvider>
+    </QueryClientProvider>
+  );
 }
-// TODO: Complete implementation of app/_layout.tsx
