@@ -1,57 +1,50 @@
-# PteroPocket
+# Pteropocket
 
-Unofficial Expo/React Native mobile client for managing Pterodactyl servers
-through Panel Client API.
+Manage your **Pterodactyl / Hydrodactyl** game servers from your phone — a native
+**Flutter** app for **Android and iPhone** with a dark UI modelled on
+Hydrodactyl's own design language.
 
-## Current features
+The app lives in [`app/`](app/README.md). It is one codebase for both platforms,
+it talks straight to your panel's **Client API** with a **client API key**, and
+it needs no proxy, no CORS configuration and no server of your own.
 
-- Secure single-panel login with Client API key
-- Paginated server list and search
-- Server status, resources, limits, and power actions
-- Live WebSocket console with commands and reconnect
-- File browser, small text editor, transfers, archives, and folders
-- Backup list, creation, download, lock, and deletion
-- Startup variables
-- Server activity logs
+## Features
 
-PteroPocket never uses Application/Admin API or direct Wings credentials.
-Client API key remains in device secure storage. WebSocket tokens and signed
-transfer URLs remain in memory.
+| Screen | What you get |
+| --- | --- |
+| Servers | live status, CPU / memory / disk meters, pull to refresh |
+| Overview | start / stop / restart / kill (with confirms), live CPU sparkline, network, uptime, allocations, SFTP details, node, schedules |
+| Console | real Wings websocket, live output, command history, auto-reconnect |
+| Files | browse, edit text files, rename, new folder, delete, zip / unzip |
+| Backups | list, create, delete, copy a signed download link |
+| Network | allocations, primary port, copy address, make primary |
+| Activity | the server's audit log |
+| Settings | multiple panels, key masking, remove account / remove all |
 
-## Requirements
-
-- Node.js compatible with Expo SDK 56
-- pnpm 11
-- Pterodactyl Panel compatible with Client API v1.13 behavior
-- HTTPS panel URL
-- Client API key, commonly starting with `ptlc_`
-
-## Run
+## Quick start
 
 ```bash
-pnpm install
-pnpm start
+cd app
+flutter pub get
+flutter run
 ```
 
-Open through Expo Go on iOS or Android.
+Full details — how to create the API key, how the panel and websocket are spoken
+to, and how the code is laid out — are in [`app/README.md`](app/README.md).
 
-## Quality checks
+Requires Flutter 3.44+ (Dart 3.12+). Building for Android needs the Android SDK;
+building for iOS needs Xcode and an Apple signing identity.
 
-```bash
-pnpm typecheck
-pnpm lint
-pnpm test
-pnpm dlx expo-doctor@latest
-```
+## Why a client key
 
-## Safety
+A panel's client API key is bound to one panel account, so the app can only ever
+do what that account may do, and the panel revokes it in one click. Pterodactyl
+issues `ptlc_…` keys under **API Credentials**; Hydrodactyl issues `hydro_…`
+keys under **Account → API Keys**. The key is stored in the device keychain and
+is sent only to the panel URL you enter.
 
-Test power, delete, overwrite, archive extraction, and backup operations only
-against disposable servers and files first. Backup restore and server reinstall
-are intentionally unavailable.
+## Legacy web app
 
-## Status
-
-Version `0.6.0` is internal MVP. Real-device compatibility testing remains
-required before public release, especially WebSocket Origin behavior, long
-sessions, signed transfers, panel forks, and restricted subusers.
+The repository root still holds the earlier plain-HTML PWA (`index.html`,
+`js/`, `styles.css`, `sw.js`, `manifest.webmanifest`, `proxy/`, `icons/`).
+The Flutter app does not use any of it. Say the word and it can be removed.

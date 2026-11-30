@@ -1,20 +1,14 @@
-# dependencies
-node_modules/
-
-# Expo
-.expo/
-dist/
-web-build/
-
-# Metro
-.metro/
-
 # macOS
 .DS_Store
 
-# local env files
+# Local environment files
 .env
 .env*.local
 
-# Tests
-coverage/
+# Flutter/Dart build output and generated files
+**/build/
+**/.dart_tool/
+**/.gradle/
+**/Pods/
+**/.symlinks/
+**/Flutter/ephemeral/

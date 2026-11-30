@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app is dark only, so the launch window is always the app background. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/pteropocketBackground</item>
+        <item name="android:statusBarColor">@color/pteropocketBackground</item>
+        <item name="android:navigationBarColor">@color/pteropocketBackground</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/pteropocketBackground</item>
+        <item name="android:statusBarColor">@color/pteropocketBackground</item>
+        <item name="android:navigationBarColor">@color/pteropocketBackground</item>
+    </style>
+</resources>

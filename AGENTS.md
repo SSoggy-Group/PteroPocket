@@ -1,80 +1,46 @@
-# PteroPocket Project Instructions
+# AGENTS.md
 
-## Product boundary
+## Layout
 
-- Build mobile client for Pterodactyl Panel Client API under `/api/client`.
-- Never call Application API in v1.
-- Never create direct Wings credentials or call private Wings REST endpoints.
-- Panel-issued WebSocket tokens and signed file/backup transfer URLs are allowed. Obtain them only through Client API.
-- No PteroPocket backend. Credentials and user data stay on device.
+- The active app is the Flutter project in `app/` (Android + iOS). Run all Flutter commands from there.
+- The repo root holds an older plain-HTML PWA (`index.html`, `js/`, `styles.css`, `sw.js`, `manifest.webmanifest`, `proxy/`, `icons/`). The Flutter app does not use it; leave it alone unless the task is explicitly about the legacy web app.
+- `HANDOFF.md` contains verified panel findings and next steps, but it is a status snapshot, not maintained docs. Trust the code and the commands below over its environment notes.
 
-## Stack
+## Commands
 
-- Use TypeScript.
-- Use Expo and React Native.
-- Use pnpm.
-- Prefer Expo-supported packages.
-- Keep app runnable in development build and production build. Do not assume Expo Go supports every security or networking feature.
+```bash
+cd app
+flutter pub get
+flutter analyze                 # must report "No issues found!"
+flutter test                    # unit tests only; no panel or network needed
+flutter test test/pteropocket_test.dart
+flutter test test/pteropocket_test.dart --plain-name "drops an api suffix pasted from a browser"
+flutter run
+flutter build apk --debug
+```
 
-## Code quality
+- Requires Flutter 3.44 / Dart 3.12. `flutter` is on PATH; fallback: `/opt/homebrew/Caskroom/flutter/3.44.0/flutter/bin/flutter`.
+- Run Flutter commands one at a time. Concurrent `flutter analyze` / `flutter test` can collide over `ios/Flutter/ephemeral/Packages/.packages`.
+- There is no CI or codegen. `flutter analyze` plus `flutter test` are the verification steps.
+- iOS is not buildable on this machine (no Xcode; `xcode-select` points at CommandLineTools), so don't treat an iOS build failure as a Dart/Flutter regression.
 
-- Keep code readable and explicit.
-- Prefer small, focused components.
-- Prefer simple state management.
-- Keep remote server state separate from local UI state.
-- Keep API logic, response normalization, and permission checks separate from UI.
-- Avoid unnecessary abstractions and dependencies.
-- Do not add dependencies without clear product value.
-- Avoid `any`; validate untrusted API and WebSocket data at boundaries.
-- Use full Pterodactyl server UUID for API calls after server discovery.
+## Architecture
 
-## Security
-
-- Never hardcode API keys.
-- Never log API keys, bearer headers, WebSocket JWTs, signed URLs, file contents, commands, or startup secrets.
-- Store Client API keys only in secure device storage.
-- Store non-secret preferences separately from credentials.
-- Redact secrets from errors, diagnostics, analytics, screenshots, and clipboard previews.
-- Do not add an app-operated proxy or backend.
-- Do not bypass TLS validation.
-- Require explicit confirmation for destructive actions.
-- Treat `kill`, file overwrite, file delete, backup delete, backup restore with truncation, and reinstall as dangerous.
-
-## API work
-
-- Use Bearer authentication with Client API keys.
-- Send `Accept: application/json`.
-- Normalize Pterodactyl Fractal responses before UI use.
-- Handle `401`, `403`, `404`, `409`, `422`, `429`, `502`, `504`, offline, timeout, and malformed-response cases.
-- Respect `meta.pagination`.
-- Respect `meta.user_permissions` and `meta.is_server_owner`.
-- Never show enabled controls for missing permissions.
-- WebSocket message shape is `{ event, args }`; parse defensively.
-- Refresh WebSocket JWTs through `GET /api/client/servers/{server}/websocket`.
-- Keep console and stats buffers bounded.
-- Always update `docs/API_MAP.md` when API behavior, payloads, permissions, or WebSocket handling changes.
-
-## UX
-
-- Always add loading, empty, offline, permission-denied, retry, and destructive-confirmation states.
-- Always think about one-handed mobile use, safe-area insets, keyboard behavior, large text, screen readers, and poor networks.
-- Keep primary actions reachable. Keep destructive actions separated and clearly labeled.
-- Do not rely on color alone for status.
-- Preserve unsaved file edits across transient navigation or connection errors, but never write them without user action.
-- Disable or explain unavailable actions based on server state and permissions.
+- `lib/main.dart` is the entrypoint. `AppState` in `lib/app_state.dart` is the app-wide `ChangeNotifier` holding accounts, the active `PteroApi`, the server list, stats, and polling. There is no provider/bloc/riverpod; screens use `AnimatedBuilder` plus local `setState`. Polling runs every 5 seconds while `ServersScreen` is mounted and pauses when the app backgrounds.
+- `lib/api.dart` is the only panel HTTP layer (`PteroApi`). Screens read it from `app.api`; add new panel calls there. The one exception is `lib/minecraft_status.dart`, which calls `api.mcsrvstat.us` directly for optional player status and must never receive the panel key.
+- Panel routes differ by implementation; keep these `api.dart` behaviors:
+  - the server list is `GET /api/client`, not `/api/client/servers`;
+  - per-server routes resolve once per uuid and cache: use `meta.daemonType` when present (Hydrodactyl: `/api/client/servers/{daemonType}/{uuid}/...`), otherwise `/api/client/servers/{uuid}/...`, with a Wings fallback for forks;
+  - paginated endpoints use `_getAllPages`; files and allocations are non-paginated Fractal lists;
+  - `can()` is intentionally permissive when a panel omits `meta.user_permissions`; owners bypass permission checks.
+- `lib/console_socket.dart` speaks the Wings websocket. Preserve the handshake: fetch credentials from `/websocket`, connect to the returned `socket` with `Origin: <account.baseUrl>` (Wings rejects a missing/wrong Origin), send `{"event":"auth","args":[token]}`, then `send logs` / `send stats` on `auth success`; re-auth on `token expiring` / `token expired`.
+- `lib/models.dart` parses defensively with `asMap`, `asList`, `asString`, `asInt`, `asDouble`, `asBool`, `asDate`, and `unwrapAttributes`. Forks disagree on field shapes, so use these helpers in new models instead of direct casts.
+- `lib/storage.dart` stores accounts and keys in the platform keystore via `flutter_secure_storage`, with a SharedPreferences fallback. Never print, log, or display a full key; show `Account.maskedKey`. HTTPS only: Android blocks cleartext and `AppState.addAccount` rejects `http://`.
+- Signed file upload/download URLs point at the node. Do not attach the panel API key to those requests.
+- Power actions are asynchronous on the node: `AppState.sendPower` polls `/resources` for about 40 seconds and keeps a pending notice in the UI. Don't turn that into a fire-and-forget request.
+- UI colors and text styles come from `Palette`, `T`, and `kSans` / `kDisplay` / `kMono` in `lib/theme.dart`, with shared components in `lib/widgets.dart`. `app/README.md` still documents an older warm palette; `theme.dart` is authoritative.
 
 ## Testing
 
-- Add unit tests for normalizers, permission helpers, URL validation, redaction, and WebSocket reducers.
-- Add integration tests around API error mapping and dangerous-action confirmation.
-- Test WebSocket Origin behavior on real iOS and Android devices before console work is considered complete.
-- Test against owner and subuser accounts with restricted permissions.
-- Never run dangerous tests against production servers.
-
-## Documentation
-
-- Keep planning docs current as decisions change.
-- Mark uncertain behavior `verify in docs` or `verify on target panel`.
-- Do not claim undocumented features.
-- Record Pterodactyl version used for API verification.
-
+- `test/pteropocket_test.dart` covers URL normalization, formatting, model parsing, and key masking.
+- `test/console_socket_test.dart` starts a loopback `HttpServer` + WebSocket mock, asserts the `Origin` header, and verifies auth/log/stats handling. It needs no panel, API key, or external service.
