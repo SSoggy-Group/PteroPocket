@@ -357,7 +357,42 @@ class _OverviewTabState extends State<OverviewTab> {
                 const SizedBox(height: 14),
                 ErrorBanner(message: _error!, onRetry: _loadDetails),
               ],
-
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _QuickAction(
+                    icon: Icons.terminal_rounded,
+                    label: 'Console',
+                    onTap: widget.onOpenTab == null
+                        ? null
+                        : () => widget.onOpenTab!(1),
+                  ),
+                  const SizedBox(width: 8),
+                  _QuickAction(
+                    icon: Icons.group_outlined,
+                    label: 'Players',
+                    onTap: widget.onOpenTab == null
+                        ? null
+                        : () => widget.onOpenTab!(2),
+                  ),
+                  const SizedBox(width: 8),
+                  _QuickAction(
+                    icon: Icons.folder_outlined,
+                    label: 'Files',
+                    onTap: widget.onOpenTab == null
+                        ? null
+                        : () => widget.onOpenTab!(3),
+                  ),
+                  const SizedBox(width: 8),
+                  _QuickAction(
+                    icon: Icons.inventory_2_outlined,
+                    label: 'Backups',
+                    onTap: widget.onOpenTab == null
+                        ? null
+                        : () => widget.onOpenTab!(4),
+                  ),
+                ],
+              ),
               const SizedBox(height: 18),
               SectionLabel(
                 'Console',
@@ -602,6 +637,48 @@ class _OverviewTabState extends State<OverviewTab> {
           ),
         );
       },
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: PCard(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Palette.accentSoft,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(icon, size: 16, color: Palette.accent),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              label,
+              style: T.small.copyWith(fontSize: 11, color: Palette.textDim),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

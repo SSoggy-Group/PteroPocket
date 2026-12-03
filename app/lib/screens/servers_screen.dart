@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
+import '../format.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -59,6 +62,13 @@ class _ServersScreenState extends State<ServersScreen> {
         final syncLabel = synced == null
             ? '—'
             : '${synced.hour.toString().padLeft(2, '0')}:${synced.minute.toString().padLeft(2, '0')}';
+        final cpuValues = servers
+            .map((server) => app.statsFor(server.uuid)?.cpuPercent)
+            .whereType<double>()
+            .toList();
+        final avgCpu = cpuValues.isEmpty
+            ? 0.0
+            : cpuValues.reduce((a, b) => a + b) / cpuValues.length;
         final query = _query.trim().toLowerCase();
         final filtered = query.isEmpty
             ? servers
@@ -84,6 +94,11 @@ class _ServersScreenState extends State<ServersScreen> {
                   scrolledUnderElevation: 0,
                   actions: [
                     IconButton(
+                      tooltip: 'Refresh',
+                      onPressed: app.refreshServers,
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                    ),
+                    IconButton(
                       tooltip: 'Settings',
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -99,20 +114,59 @@ class _ServersScreenState extends State<ServersScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: PCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 14,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
                       child: Row(
                         children: [
-                          _SummaryMetric(
-                            label: 'SERVERS',
-                            value: '${servers.length}',
+                          _OnlineRing(
+                            value: servers.isEmpty
+                                ? 0
+                                : online / servers.length,
+                            center: '$online/${servers.length}',
                           ),
-                          _SummaryDivider(),
-                          _SummaryMetric(label: 'ONLINE', value: '$online'),
-                          _SummaryDivider(),
-                          _SummaryMetric(label: 'SYNCED', value: syncLabel),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  servers.isNotEmpty && online == servers.length
+                                      ? 'ALL SERVERS ONLINE'
+                                      : 'SERVERS ONLINE',
+                                  style: T.tiny.copyWith(
+                                    color: Palette.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '$online of ${servers.length} online',
+                                  style: const TextStyle(
+                                    fontFamily: kSans,
+                                    fontSize: 20,
+                                    height: 1.1,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.4,
+                                    color: Palette.text,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text('Synced $syncLabel', style: T.small),
+                                const SizedBox(height: 11),
+                                Row(
+                                  children: [
+                                    _MiniStat(
+                                      label: 'AVG CPU',
+                                      value: '${formatPercent(avgCpu)}%',
+                                    ),
+                                    const SizedBox(width: 18),
+                                    _MiniStat(
+                                      label: 'TOTAL',
+                                      value: '${servers.length}',
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -222,6 +276,99 @@ class _ServersScreenState extends State<ServersScreen> {
   }
 }
 
+class _OnlineRing extends StatelessWidget {
+  const _OnlineRing({required this.value, required this.center});
+
+  final double value;
+  final String center;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 66,
+      height: 66,
+      child: CustomPaint(
+        painter: _RingPainter(value: value),
+        child: Center(
+          child: Text(
+            center,
+            style: const TextStyle(
+              fontFamily: kSans,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.3,
+              color: Palette.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.value});
+
+  final double value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.shortestSide - 5) / 2;
+    final background = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..color = Palette.border;
+    final foreground = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..color = value >= 1 ? Palette.green : Palette.accent;
+
+    canvas.drawCircle(center, radius, background);
+    if (value > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -math.pi / 2,
+        2 * math.pi * value.clamp(0.0, 1.0),
+        false,
+        foreground,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter oldDelegate) =>
+      oldDelegate.value != value;
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: T.tiny.copyWith(fontSize: 9)),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            fontFamily: kMono,
+            fontFamilyFallback: kMonoFallback,
+            fontSize: 11.5,
+            color: Palette.textDim,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ServerSkeleton extends StatelessWidget {
   const _ServerSkeleton();
 
@@ -249,58 +396,6 @@ class _ServerSkeleton extends StatelessWidget {
           const Skeleton(height: 4),
         ],
       ),
-    );
-  }
-}
-
-class _SummaryMetric extends StatelessWidget {
-  const _SummaryMetric({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontFamily: kMono,
-              fontFamilyFallback: kMonoFallback,
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
-              color: Palette.textMuted,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(
-              fontFamily: kSans,
-              fontSize: 20,
-              height: 1,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.4,
-              color: Palette.text,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 26,
-      margin: const EdgeInsets.symmetric(horizontal: 6),
-      color: Palette.border,
     );
   }
 }
