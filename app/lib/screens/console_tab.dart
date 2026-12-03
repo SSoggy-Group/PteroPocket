@@ -27,6 +27,7 @@ class ConsoleTab extends StatefulWidget {
 class _ConsoleTabState extends State<ConsoleTab> {
   final ScrollController _scroll = ScrollController();
   final TextEditingController _input = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
   final FocusNode _focus = FocusNode();
 
   List<String> _history = const <String>[];
@@ -35,6 +36,9 @@ class _ConsoleTabState extends State<ConsoleTab> {
   bool _loadingFile = false;
   String? _fileError;
   bool _stickToBottom = true;
+  bool _showTimestamps = false;
+  bool _searching = false;
+  String _search = '';
   int _knownLineCount = 0;
 
   static final RegExp _fileAnsi = RegExp(r'\x1B\[[0-9;?]*[ -/]*[@-~]');
@@ -53,6 +57,7 @@ class _ConsoleTabState extends State<ConsoleTab> {
     widget.socket.removeListener(_onSocket);
     _scroll.dispose();
     _input.dispose();
+    _searchController.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -194,6 +199,11 @@ class _ConsoleTabState extends State<ConsoleTab> {
     final live = socket.lines;
     final useHistory = _preferHistory || (live.isEmpty && _fileLog.isNotEmpty);
     final lines = useHistory ? _fileLog : live;
+    final visible = _search.isEmpty
+        ? lines
+        : lines
+              .where((line) => line.text.toLowerCase().contains(_search))
+              .toList();
     final recent = _history.take(8).toList();
 
     return AnimatedBuilder(
@@ -269,15 +279,136 @@ class _ConsoleTabState extends State<ConsoleTab> {
                       },
                       icon: const Icon(Icons.refresh_rounded, size: 17),
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Clear',
-                      onPressed: socket.clear,
-                      icon: const Icon(Icons.delete_sweep_outlined, size: 17),
+                    PopupMenuButton<String>(
+                      tooltip: 'Console tools',
+                      icon: const Icon(Icons.tune_rounded, size: 17),
+                      color: Palette.cardHigh,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: Palette.border),
+                      ),
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'timestamps':
+                            setState(() => _showTimestamps = !_showTimestamps);
+                          case 'search':
+                            setState(() => _searching = !_searching);
+                          case 'copy':
+                            Clipboard.setData(
+                              ClipboardData(
+                                text: visible
+                                    .map((line) => line.text)
+                                    .join('\n'),
+                              ),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Console copied'),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          case 'clear':
+                            socket.clear();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem<String>(
+                          value: 'timestamps',
+                          child: Row(
+                            children: [
+                              Icon(
+                                _showTimestamps
+                                    ? Icons.check_box_rounded
+                                    : Icons.check_box_outline_blank_rounded,
+                                size: 16,
+                                color: Palette.textDim,
+                              ),
+                              const SizedBox(width: 9),
+                              const Text('Timestamps', style: T.bodyDim),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'search',
+                          child: Text('Filter lines', style: T.bodyDim),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'copy',
+                          child: Text('Copy console', style: T.bodyDim),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'clear',
+                          child: Text(
+                            'Clear',
+                            style: TextStyle(
+                              color: Palette.danger,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
+              if (_searching)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 7),
+                  child: TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    style: const TextStyle(
+                      fontFamily: kMono,
+                      fontFamilyFallback: kMonoFallback,
+                      fontSize: 12,
+                      color: Palette.text,
+                    ),
+                    cursorColor: Palette.accent,
+                    onChanged: (value) =>
+                        setState(() => _search = value.toLowerCase()),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Filter console…',
+                      hintStyle: const TextStyle(
+                        fontFamily: kMono,
+                        fontFamilyFallback: kMonoFallback,
+                        fontSize: 11.5,
+                        color: Palette.textMuted,
+                      ),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                      suffixIcon: _search.isEmpty
+                          ? null
+                          : IconButton(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _search = '');
+                              },
+                              icon: const Icon(Icons.close_rounded, size: 15),
+                            ),
+                      filled: true,
+                      fillColor: Palette.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Palette.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Palette.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: Palette.accentBorder,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 2),
               Expanded(
                 child: Stack(
@@ -286,7 +417,7 @@ class _ConsoleTabState extends State<ConsoleTab> {
                       child: Container(
                         color: Palette.consoleBg,
                         padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                        child: lines.isEmpty
+                        child: visible.isEmpty
                             ? Center(
                                 child: Padding(
                                   padding: const EdgeInsets.all(18),
@@ -306,7 +437,9 @@ class _ConsoleTabState extends State<ConsoleTab> {
                                         const SizedBox(height: 10),
                                       ],
                                       Text(
-                                        useHistory
+                                        _search.isNotEmpty && lines.isNotEmpty
+                                            ? 'NO MATCHES'
+                                            : useHistory
                                             ? 'HISTORY'
                                             : socket.connected
                                             ? 'NO OUTPUT YET'
@@ -319,7 +452,9 @@ class _ConsoleTabState extends State<ConsoleTab> {
                                       ),
                                       const SizedBox(height: 7),
                                       Text(
-                                        useHistory
+                                        _search.isNotEmpty && lines.isNotEmpty
+                                            ? 'No console lines match "$_search".'
+                                            : useHistory
                                             ? (_loadingFile
                                                   ? 'Reading logs/latest.log…'
                                                   : (_fileError ??
@@ -365,13 +500,30 @@ class _ConsoleTabState extends State<ConsoleTab> {
                                 controller: _scroll,
                                 physics: const ClampingScrollPhysics(),
                                 padding: EdgeInsets.zero,
-                                itemCount: lines.length,
+                                itemCount: visible.length,
                                 itemBuilder: (context, index) {
-                                  final line = lines[index];
-                                  return Text(
-                                    line.text,
-                                    style: T.console.copyWith(
-                                      color: _lineColor(line.kind),
+                                  final line = visible[index];
+                                  final color = _lineColor(line.kind);
+                                  return Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        if (_showTimestamps && line.at != null)
+                                          TextSpan(
+                                            text:
+                                                '${line.at!.hour.toString().padLeft(2, '0')}:'
+                                                '${line.at!.minute.toString().padLeft(2, '0')}:'
+                                                '${line.at!.second.toString().padLeft(2, '0')}  ',
+                                            style: T.console.copyWith(
+                                              color: Palette.textMuted,
+                                            ),
+                                          ),
+                                        TextSpan(
+                                          text: line.text,
+                                          style: T.console.copyWith(
+                                            color: color,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   );
                                 },

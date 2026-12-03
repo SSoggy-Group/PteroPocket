@@ -1,10 +1,9 @@
 # Pteropocket
 
 A native client for **Pterodactyl** and **Hydrodactyl** panels, for Android and
-iPhone. One Flutter codebase, with a dark UI taken from Hydrodactyl's actual
-panel tokens: warm mocha surfaces (`#0C0A09` / `#110F0D`), cream ink
-(`#FFF1E0`), the `#52A9FF` accent, Schibsted Grotesk + Manrope, and a system
-monospace console.
+iPhone. One Flutter codebase, with a deep blue-slate UI: `#0B0F19` canvas,
+`#16202D` cards, sky `#38BDF8` accent, a soft static aurora, Schibsted
+Grotesk + Manrope, and a system monospace console.
 
 It talks to the panel's **Client API** with a **client API key**, exactly like
 the panel's own web UI does. No proxy, no CORS config, no server of your own.
@@ -18,9 +17,14 @@ the panel's own web UI does. No proxy, no CORS config, no server of your own.
   command history persisted per server, reconnect with backoff
 - **Files** — browse, open and edit text files, rename, new folder, delete,
   compress to `.zip` / `.tar.gz`, extract archives
-- **Backups** — list, create, delete, copy a signed download link
+- **Players** — whitelist, bans and ops from the server files; add/remove,
+  ban/pardon, op/deop; online players from the console or mcsrvstat
+- **Backups** — list, create, delete, lock/unlock, copy a signed download link
 - **Network** — allocations, primary port, copy address, make primary
+- **Startup** — read the startup command and edit egg variables
 - **Activity** — the server's audit log
+- **Files** — plus uploads via the signed upload URL and copy-download-link
+- **Servers** — search by name, port or node; skeleton loading
 - **Server details** — rename / re-describe the server from the app
 
 ## Getting a client API key
@@ -71,7 +75,7 @@ both:
 The console is not HTTP:
 
 1. `GET /api/client/servers[/{daemonType}]/{uuid}/websocket` → `{ token, socket }`
-2. connect to `socket` (a `wss://…/api/servers/{uuid}/ws` URL on the node)
+2. connect to `socket` with `Origin: <panel URL>` (Wings checks it), then
 3. send `{"event":"auth","args":[token]}`
 4. on `auth success`, send `send logs` and `send stats`, then listen for
    `console output`, `stats`, `status`, `daemon message`, and re-auth on
@@ -90,6 +94,7 @@ app/lib/
   widgets.dart           shared UI: cards, meters, sparkline, status pills, buttons
   models.dart            API models with defensive JSON parsing
   api.dart               Pterodactyl / Hydrodactyl Client API wrapper
+  minecraft_status.dart  optional mcsrvstat.us online-player lookup
   console_socket.dart    Wings websocket: auth, events, reconnect, stats
   app_state.dart         accounts, servers, live stats, polling
   storage.dart           keychain-backed account storage

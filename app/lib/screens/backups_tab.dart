@@ -238,13 +238,16 @@ class _BackupsTabState extends State<BackupsTab>
               ),
             ),
           if (_loading && _backups.isEmpty)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    for (var index = 0; index < 3; index++) ...[
+                      const _BackupSkeleton(),
+                      const SizedBox(height: 9),
+                    ],
+                  ],
                 ),
               ),
             )
@@ -274,6 +277,33 @@ class _BackupsTabState extends State<BackupsTab>
                 },
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackupSkeleton extends StatelessWidget {
+  const _BackupSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return PCard(
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+      child: Row(
+        children: const [
+          Skeleton(width: 32, height: 32, radius: 9),
+          SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Skeleton(width: 140, height: 12),
+                SizedBox(height: 7),
+                Skeleton(width: 100, height: 9),
+              ],
+            ),
+          ),
         ],
       ),
     );

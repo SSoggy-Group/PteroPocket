@@ -1,44 +1,44 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Neutral near-black surfaces, off-white ink, one accent the panel lets users
-/// switch. Console output stays monospace, like the panel's xterm.
+/// Deep blue-slate surfaces, off-white ink, sky accent. Console output stays
+/// monospace, like the panel's xterm.
 class Palette {
   const Palette._();
 
-  /// Neutral near-black, close to the panel screenshot. No warm/brown cast.
-  static const bg = Color(0xFF09090B);
-  static const surface = Color(0xFF0F0F11);
-  static const card = Color(0xFF151517);
-  static const cardHigh = Color(0xFF1C1C1F);
+  /// Expo PteroPocket direction: deep blue-black, cool slate surfaces,
+  /// sky accent. No warm/brown cast.
+  static const bg = Color(0xFF0B0F19);
+  static const surface = Color(0xFF121821);
+  static const card = Color(0xFF16202D);
+  static const cardHigh = Color(0xFF1E2938);
 
-  static const border = Color(0xFF27272B);
-  static const borderStrong = Color(0xFF38383E);
+  static const border = Color(0xFF253140);
+  static const borderStrong = Color(0xFF35465A);
 
-  static const text = Color(0xFFF4F1EA);
-  static const textDim = Color(0xFFA1A1AA);
-  static const textMuted = Color(0xFF6B6B73);
+  static const text = Color(0xFFF8FAFC);
+  static const textDim = Color(0xFF94A3B8);
+  static const textMuted = Color(0xFF64748B);
 
-  /// Default panel accent. Green/violet/orange/rose are the panel's other
-  /// presets; keep them here so an appearance setting can swap them later.
-  static const accent = Color(0xFF52A9FF);
-  static const accentSoft = Color(0x1F52A9FF);
-  static const accentBorder = Color(0x5252A9FF);
+  static const accent = Color(0xFF38BDF8);
+  static const accentSoft = Color(0x2638BDF8);
+  static const accentBorder = Color(0x6638BDF8);
 
-  static const green = Color(0xFF5EE4A0);
-  static const violet = Color(0xFFC792EA);
-  static const orange = Color(0xFFFFB36B);
-  static const rose = Color(0xFFFF99B0);
+  static const green = Color(0xFF34D399);
+  static const violet = Color(0xFFA78BFA);
+  static const orange = Color(0xFFFBBF24);
+  static const rose = Color(0xFFF87171);
 
-  static const online = Color(0xFF28C840);
-  static const warn = Color(0xFFFEBC2E);
-  static const danger = Color(0xFFFF5F57);
+  static const online = green;
+  static const warn = orange;
+  static const danger = rose;
 
-  /// The console is pure black in the panel.
-  static const consoleBg = Color(0xFF000000);
-  static const consoleText = Color(0xFFE4E4E7);
+  /// The console is deeper than the app canvas.
+  static const consoleBg = Color(0xFF05070D);
+  static const consoleText = Color(0xFFE2E8F0);
 
   /// Text/icons drawn on top of [accent].
-  static const onAccent = Color(0xFF04121F);
+  static const onAccent = Color(0xFF06121D);
 }
 
 const String kSans = 'SchibstedGrotesk';
@@ -154,7 +154,13 @@ ThemeData buildTheme() {
 
   return base.copyWith(
     colorScheme: scheme,
-    scaffoldBackgroundColor: Palette.bg,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+    scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Palette.bg,
     dividerColor: Palette.border,
     splashFactory: InkRipple.splashFactory,

@@ -14,6 +14,7 @@ class AppState extends ChangeNotifier {
   PteroApi? api;
   List<ServerSummary> servers = <ServerSummary>[];
   final Map<String, ResourceStats> stats = <String, ResourceStats>{};
+  final Map<String, List<double>> cpuHistory = <String, List<double>>{};
   bool booting = true;
   bool loadingServers = false;
   String? serversError;
@@ -42,6 +43,15 @@ class AppState extends ChangeNotifier {
   }
 
   ResourceStats? statsFor(String uuid) => stats[uuid];
+
+  List<double> cpuHistoryFor(String uuid) =>
+      cpuHistory[uuid] ?? const <double>[];
+
+  void _recordCpu(String uuid, double value) {
+    final history = cpuHistory.putIfAbsent(uuid, () => <double>[]);
+    history.add(value);
+    if (history.length > 48) history.removeAt(0);
+  }
 
   String stateFor(ServerSummary server) {
     final live = stats[server.uuid];
@@ -104,6 +114,7 @@ class AppState extends ChangeNotifier {
     api = PteroApi(candidate);
     activeAccountId = candidate.id;
     stats.clear();
+    cpuHistory.clear();
     servers = const <ServerSummary>[];
     serversError = null;
     await _store.saveAccounts(accounts);
@@ -118,6 +129,7 @@ class AppState extends ChangeNotifier {
     api?.close();
     api = null;
     stats.clear();
+    cpuHistory.clear();
     servers = const <ServerSummary>[];
     serversError = null;
     final target = _findAccount(id);
@@ -136,6 +148,7 @@ class AppState extends ChangeNotifier {
       api = null;
       activeAccountId = null;
       stats.clear();
+      cpuHistory.clear();
       servers = const <ServerSummary>[];
       serversError = null;
       final next = accounts.isEmpty ? null : accounts.first;
@@ -158,6 +171,7 @@ class AppState extends ChangeNotifier {
     accounts = <Account>[];
     activeAccountId = null;
     stats.clear();
+    cpuHistory.clear();
     servers = const <ServerSummary>[];
     serversError = null;
     await _store.saveAccounts(accounts);
@@ -210,7 +224,11 @@ class AppState extends ChangeNotifier {
         index++
       ) {
         final result = results[index];
-        if (result != null) stats[servers[index].uuid] = result;
+        if (result != null) {
+          final uuid = servers[index].uuid;
+          stats[uuid] = result;
+          _recordCpu(uuid, result.cpuPercent);
+        }
       }
       lastSynced = DateTime.now();
       notifyListeners();

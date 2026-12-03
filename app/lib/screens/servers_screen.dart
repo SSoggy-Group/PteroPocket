@@ -161,15 +161,16 @@ class _ServersScreenState extends State<ServersScreen> {
                     ),
                   ),
                 if (app.loadingServers && servers.isEmpty)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 70),
-                      child: Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          for (var index = 0; index < 3; index++) ...[
+                            const _ServerSkeleton(),
+                            const SizedBox(height: 10),
+                          ],
+                        ],
                       ),
                     ),
                   )
@@ -205,6 +206,7 @@ class _ServersScreenState extends State<ServersScreen> {
                             server: server,
                             stats: app.statsFor(server.uuid),
                             status: app.stateFor(server),
+                            history: app.cpuHistoryFor(server.uuid),
                             onTap: () => _openServer(server),
                           ),
                         );
@@ -216,6 +218,37 @@ class _ServersScreenState extends State<ServersScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ServerSkeleton extends StatelessWidget {
+  const _ServerSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return PCard(
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Skeleton(width: 9, height: 9, radius: 5),
+              SizedBox(width: 10),
+              Skeleton(width: 130, height: 15),
+              Spacer(),
+              Skeleton(width: 36, height: 9),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Skeleton(width: 170, height: 10),
+          const SizedBox(height: 14),
+          const Skeleton(height: 4),
+          const SizedBox(height: 9),
+          const Skeleton(height: 4),
+        ],
+      ),
     );
   }
 }
@@ -277,21 +310,31 @@ class _ServerCard extends StatelessWidget {
     required this.server,
     required this.stats,
     required this.status,
+    required this.history,
     required this.onTap,
   });
 
   final ServerSummary server;
   final ResourceStats? stats;
   final String status;
+  final List<double> history;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final subtitle = server.primaryAddress ?? server.description;
+    final subtitle = [
+      if (server.primaryAddress != null && server.primaryAddress!.isNotEmpty)
+        server.primaryAddress!,
+      if (server.nodeName.isNotEmpty) server.nodeName,
+    ].join('  ·  ');
 
     return PCard(
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
+      color: Color.alphaBlend(
+        statusColor(status).withValues(alpha: 0.04),
+        Palette.card,
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -308,6 +351,18 @@ class _ServerCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
+              if (history.length > 2) ...[
+                SizedBox(
+                  width: 52,
+                  height: 20,
+                  child: Sparkline(
+                    values: history,
+                    height: 20,
+                    color: statusColor(status).withValues(alpha: 0.85),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               StatusPill(status: status, compact: true),
             ],
           ),

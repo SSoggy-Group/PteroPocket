@@ -11,11 +11,12 @@ import 'models.dart';
 enum ConsoleKind { normal, daemon, system, error }
 
 class ConsoleLine {
-  const ConsoleLine(this.seq, this.text, this.kind);
+  const ConsoleLine(this.seq, this.text, this.kind, {this.at});
 
   final int seq;
   final String text;
   final ConsoleKind kind;
+  final DateTime? at;
 }
 
 /// Keeps one Wings websocket open for a server and fans its events out to the
@@ -279,7 +280,7 @@ class ConsoleSocket extends ChangeNotifier {
     final text = raw.replaceAll(_ansi, '').replaceAll('\r', '').trimRight();
     if (text.trim().isEmpty) return;
     _seq++;
-    _lines.add(ConsoleLine(_seq, text, kind));
+    _lines.add(ConsoleLine(_seq, text, kind, at: DateTime.now()));
     if (_lines.length > 1200) {
       _lines.removeRange(0, _lines.length - 1200);
     }

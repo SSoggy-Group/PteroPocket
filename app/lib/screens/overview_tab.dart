@@ -230,6 +230,10 @@ class _OverviewTabState extends State<OverviewTab> {
                 const SizedBox(height: 12),
               ],
               PCard(
+                color: Color.alphaBlend(
+                  statusColor(state).withValues(alpha: 0.06),
+                  Palette.card,
+                ),
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -488,6 +492,7 @@ class _OverviewTabState extends State<OverviewTab> {
                   Expanded(
                     child: _MetricCard(
                       label: 'CPU',
+                      color: Palette.accent,
                       value: '${formatPercent(stats?.cpuPercent ?? 0)}%',
                       child: Sparkline(
                         values: _cpuHistory.isEmpty
@@ -501,6 +506,7 @@ class _OverviewTabState extends State<OverviewTab> {
                   Expanded(
                     child: _MetricCard(
                       label: 'MEMORY',
+                      color: Palette.green,
                       value: formatBytes(stats?.memoryBytes ?? 0),
                       caption: 'of ${formatMiB(stats?.memoryLimitBytes ?? 0)}',
                       ratio: (stats?.memoryLimitBytes ?? 0) > 0
@@ -517,6 +523,7 @@ class _OverviewTabState extends State<OverviewTab> {
                   Expanded(
                     child: _MetricCard(
                       label: 'DISK',
+                      color: Palette.warn,
                       value: formatBytes(stats?.diskBytes ?? 0),
                       caption: 'of ${formatMiB(widget.server.diskLimitMb)}',
                       ratio: widget.server.diskLimitMb > 0
@@ -529,6 +536,7 @@ class _OverviewTabState extends State<OverviewTab> {
                   Expanded(
                     child: _MetricCard(
                       label: 'NETWORK',
+                      color: Palette.accent,
                       value: '↓ ${formatBytes(stats?.rxBytes ?? 0)}',
                       caption: '↑ ${formatBytes(stats?.txBytes ?? 0)}',
                     ),
@@ -605,6 +613,7 @@ class _MetricCard extends StatelessWidget {
     this.caption,
     this.ratio,
     this.child,
+    this.color = Palette.accent,
   });
 
   final String label;
@@ -612,6 +621,7 @@ class _MetricCard extends StatelessWidget {
   final String? caption;
   final double? ratio;
   final Widget? child;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -624,7 +634,17 @@ class _MetricCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: T.tiny),
+          Row(
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(label, style: T.tiny),
+            ],
+          ),
           const SizedBox(height: 7),
           Text(
             value,
@@ -655,7 +675,7 @@ class _MetricCard extends StatelessWidget {
                     curve: Curves.easeOutCubic,
                     builder: (context, value, _) => FractionallySizedBox(
                       widthFactor: value,
-                      child: Container(height: 3, color: Palette.accent),
+                      child: Container(height: 3, color: color),
                     ),
                   ),
                 ],

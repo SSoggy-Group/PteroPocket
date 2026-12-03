@@ -8,9 +8,9 @@ The old plain-HTML PWA at the repo root is unused by the app.
 | Area | State |
 | --- | --- |
 | Panel Client API wrapper | **fixed and verified** — Pterodactyl + Hydrodactyl paths, key prefixes, all server actions; power actions now poll until the node reports a state |
-| Wings websocket console | handshake, events, token refresh, reconnect, 15 s auth timeout, raw error + close code surfaced in a diagnostics dialog |
-| Screens | connect, servers, dashboard, console + diagnostics, **players** (whitelist/bans/ops), files + editor, backups, network, activity, settings; rename from the server menu |
-| Design system | `app/lib/theme.dart` — **real panel tokens** (`#0C0A09` / `#110F0D`, `#FFF1E0`, `#52A9FF`, Schibsted Grotesk + Manrope, system mono) |
+| Wings websocket console | `Origin` header, handshake, events, token refresh, reconnect, 15 s auth timeout, close codes, trace, latest.log fallback; loopback mock test passes |
+| Screens | connect, servers + search/skeletons, dashboard, console + trace/latest.log, players (whitelist/bans/ops + online), files + editor + upload, backups + lock, network, startup, activity, settings |
+| Design system | `app/lib/theme.dart` — deep blue-slate (`#0B0F19` / `#16202D`), sky `#38BDF8`, Schibsted Grotesk + Manrope, system mono, static aurora |
 | Storage | accounts in platform keychain via `flutter_secure_storage`, prefs fallback; keys masked to last 4 chars |
 | Fonts | Schibsted Grotesk 400/500/600/700 + Manrope 400/600/700, bundled |
 | `flutter analyze` | **clean** — "No issues found!" |

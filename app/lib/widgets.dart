@@ -190,16 +190,37 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = statusColor(status);
-    return Text(
-      statusLabel(status).toUpperCase(),
-      style: TextStyle(
-        fontFamily: kMono,
-        fontFamilyFallback: kMonoFallback,
-        fontSize: compact ? 9 : 10,
-        height: 1.2,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.9,
-        color: color,
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 7 : 9,
+        vertical: compact ? 3 : 4,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            statusLabel(status).toUpperCase(),
+            style: TextStyle(
+              fontFamily: kMono,
+              fontFamilyFallback: kMonoFallback,
+              fontSize: compact ? 8.5 : 9.5,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.8,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -650,9 +671,8 @@ class EmptyState extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: Palette.card,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Palette.border),
+                color: Palette.cardHigh,
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Icon(icon, color: Palette.textMuted, size: 22),
             ),
@@ -823,7 +843,7 @@ class ServerLimits extends StatelessWidget {
               ? '${formatBytes(memoryBytes)} / ${formatMiB(server.memoryLimitMb)}'
               : formatBytes(memoryBytes),
           ratio: memoryLimitBytes > 0 ? memoryBytes / memoryLimitBytes : 0,
-          color: Palette.violet,
+          color: Palette.green,
         ),
         const SizedBox(height: 11),
         MeterBar(
@@ -835,6 +855,114 @@ class ServerLimits extends StatelessWidget {
           color: Palette.warn,
         ),
       ],
+    );
+  }
+}
+
+/// Subtle aurora behind the app chrome. Static, low-opacity radial glows so
+/// content cards stay readable; no blur pass and no animation cost.
+class NebulaBackground extends StatelessWidget {
+  const NebulaBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        const Positioned.fill(child: ColoredBox(color: Palette.bg)),
+        Positioned(
+          top: -190,
+          right: -130,
+          child: _Glow(color: Palette.accent, size: 430, opacity: 0.17),
+        ),
+        Positioned(
+          bottom: -230,
+          left: -170,
+          child: _Glow(color: Palette.violet, size: 470, opacity: 0.10),
+        ),
+        Positioned(
+          top: 280,
+          left: -190,
+          child: _Glow(color: Palette.green, size: 330, opacity: 0.06),
+        ),
+        Positioned.fill(child: child),
+      ],
+    );
+  }
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow({required this.color, required this.size, required this.opacity});
+
+  final Color color;
+  final double size;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              color.withValues(alpha: opacity),
+              color.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class Skeleton extends StatefulWidget {
+  const Skeleton({
+    super.key,
+    this.width,
+    required this.height,
+    this.radius = 6,
+  });
+
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(
+        begin: 0.45,
+        end: 0.95,
+      ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut)),
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: Palette.cardHigh,
+          borderRadius: BorderRadius.circular(widget.radius),
+        ),
+      ),
     );
   }
 }

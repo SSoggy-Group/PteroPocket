@@ -413,12 +413,15 @@ class _FilesTabState extends State<FilesTab>
             ),
           Expanded(
             child: _loading
-                ? const Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    children: [
+                      for (var index = 0; index < 6; index++) ...[
+                        const _FileSkeleton(),
+                        const SizedBox(height: 8),
+                      ],
+                    ],
                   )
                 : _error != null
                 ? ListView(
@@ -452,6 +455,39 @@ class _FilesTabState extends State<FilesTab>
                       );
                     },
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FileSkeleton extends StatelessWidget {
+  const _FileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Palette.card,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Skeleton(width: 36, height: 36, radius: 10),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Skeleton(width: 150, height: 12),
+                SizedBox(height: 7),
+                Skeleton(width: 90, height: 9),
+              ],
+            ),
           ),
         ],
       ),

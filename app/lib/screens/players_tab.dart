@@ -153,6 +153,98 @@ class _PlayersTabState extends State<PlayersTab> {
     _toast(done);
   }
 
+  Future<void> _onlineActions(MinecraftPlayer player) async {
+    if (!widget.socket.connected) {
+      _toast('Console is offline. Start the server, then reconnect.');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Palette.surface,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(player.name, style: T.title),
+                    const SizedBox(height: 2),
+                    Text('Online player', style: T.small),
+                  ],
+                ),
+              ),
+              _ActionTile(
+                icon: Icons.logout_rounded,
+                label: 'Kick',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _command('kick ${player.name}', 'Kicked ${player.name}');
+                },
+              ),
+              _ActionTile(
+                icon: Icons.favorite_outline_rounded,
+                label: 'Heal',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _command('heal ${player.name}', 'Healed ${player.name}');
+                },
+              ),
+              _ActionTile(
+                icon: Icons.cleaning_services_outlined,
+                label: 'Clear inventory',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _command(
+                    'clear ${player.name}',
+                    'Cleared ${player.name}\'s inventory',
+                  );
+                },
+              ),
+              _ActionTile(
+                icon: Icons.shield_outlined,
+                label: 'Make operator',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _command('op ${player.name}', 'Opped ${player.name}');
+                },
+              ),
+              _ActionTile(
+                icon: Icons.remove_moderator_outlined,
+                label: 'Remove operator',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _command('deop ${player.name}', 'Deopped ${player.name}');
+                },
+              ),
+              _ActionTile(
+                icon: Icons.block_rounded,
+                label: 'Ban',
+                danger: true,
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  final result = await _askBan();
+                  if (result == null) return;
+                  final (name, reason) = result;
+                  await _command(
+                    'ban $name${reason.isEmpty ? '' : ' $reason'}',
+                    'Banned $name',
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<String?> _askName({
     required String title,
     required String label,
@@ -307,7 +399,11 @@ class _PlayersTabState extends State<PlayersTab> {
                   spacing: 7,
                   runSpacing: 7,
                   children: [
-                    for (final player in online) _PlayerChip(player: player),
+                    for (final player in online)
+                      _PlayerChip(
+                        player: player,
+                        onTap: () => _onlineActions(player),
+                      ),
                   ],
                 )
               else
@@ -615,47 +711,104 @@ class _PlayerRow extends StatelessWidget {
 }
 
 class _PlayerChip extends StatelessWidget {
-  const _PlayerChip({required this.player});
+  const _PlayerChip({required this.player, required this.onTap});
 
   final MinecraftPlayer player;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(5, 4, 9, 4),
-      decoration: BoxDecoration(
-        color: Palette.surface,
+    return Material(
+      color: Palette.surface,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (player.uuid.isNotEmpty)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: Image.network(
-                'https://crafatar.com/avatars/${player.uuid}?size=40&overlay',
-                width: 20,
-                height: 20,
-                errorBuilder: (context, error, stack) => const _PlayerDot(),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(5, 4, 9, 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (player.uuid.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: Image.network(
+                    'https://crafatar.com/avatars/${player.uuid}?size=40&overlay',
+                    width: 20,
+                    height: 20,
+                    errorBuilder: (context, error, stack) => const _PlayerDot(),
+                  ),
+                )
+              else
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: _PlayerDot(),
+                ),
+              const SizedBox(width: 7),
+              Text(
+                player.name,
+                style: const TextStyle(
+                  fontFamily: kMono,
+                  fontFamilyFallback: kMonoFallback,
+                  fontSize: 11,
+                  color: Palette.text,
+                ),
               ),
-            )
-          else
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: _PlayerDot(),
-            ),
-          const SizedBox(width: 7),
-          Text(
-            player.name,
-            style: const TextStyle(
-              fontFamily: kMono,
-              fontFamilyFallback: kMonoFallback,
-              fontSize: 11,
-              color: Palette.text,
-            ),
+            ],
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger ? Palette.danger : Palette.text;
+    return ListTile(
+      onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      leading: Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: (danger ? Palette.danger : Palette.accent).withValues(
+            alpha: 0.10,
+          ),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(
+          icon,
+          size: 17,
+          color: danger ? Palette.danger : Palette.accent,
+        ),
+      ),
+      title: Text(
+        label,
+        style: T.body.copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: color,
+        ),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        size: 17,
+        color: Palette.textMuted,
       ),
     );
   }
