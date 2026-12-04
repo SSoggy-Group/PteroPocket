@@ -54,6 +54,7 @@ class ConsoleSocket extends ChangeNotifier {
   bool _opening = false;
   int _attempt = 0;
   int _seq = 0;
+  int _generation = 0;
 
   static final RegExp _ansi = RegExp(r'\x1B\[[0-9;?]*[ -/]*[@-~]');
   static final RegExp _joined = RegExp(r'([A-Za-z0-9_]{3,16}) joined the game');
@@ -104,6 +105,7 @@ class ConsoleSocket extends ChangeNotifier {
 
   Future<void> _open(String url, String token) async {
     _teardown();
+    final generation = _generation;
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) {
       diagnostic = 'Invalid socket URL: $url';
@@ -127,9 +129,9 @@ class ConsoleSocket extends ChangeNotifier {
 
     _channel = channel;
     _subscription = channel.stream.listen(
-      _onMessage,
-      onError: (Object failure) => _fail(_shortError(failure)),
-      onDone: _onClosed,
+      (raw) => _onMessage(raw, generation),
+      onError: (Object failure) => _fail(_shortError(failure), generation),
+      onDone: () => _onClosed(generation),
       cancelOnError: false,
     );
 
@@ -138,10 +140,10 @@ class ConsoleSocket extends ChangeNotifier {
       _mark('socket open');
     } catch (failure) {
       diagnostic = failure.toString();
-      _fail(_shortError(failure));
+      _fail(_shortError(failure), generation);
       return;
     }
-    if (_disposed) return;
+    if (_disposed || generation != _generation) return;
     _send('auth', token);
     _mark('auth sent');
 
@@ -156,7 +158,8 @@ class ConsoleSocket extends ChangeNotifier {
     });
   }
 
-  void _onMessage(dynamic raw) {
+  void _onMessage(dynamic raw, int generation) {
+    if (_disposed || generation != _generation) return;
     if (raw is! String) return;
     Map<String, dynamic> message;
     try {
@@ -286,8 +289,9 @@ class ConsoleSocket extends ChangeNotifier {
     }
   }
 
-  void _fail(String message) {
+  void _fail(String message, [int? generation]) {
     if (_disposed) return;
+    if (generation != null && generation != _generation) return;
     _mark('failed: $message');
     connected = false;
     error = message;
@@ -295,8 +299,8 @@ class ConsoleSocket extends ChangeNotifier {
     _scheduleNotify();
   }
 
-  void _onClosed() {
-    if (_disposed) return;
+  void _onClosed(int generation) {
+    if (_disposed || generation != _generation) return;
     final code = _channel?.closeCode;
     final reason = _channel?.closeReason;
     if (code != null) {
@@ -358,6 +362,7 @@ class ConsoleSocket extends ChangeNotifier {
   }
 
   void _teardown() {
+    _generation++;
     _authTimer?.cancel();
     _authTimer = null;
     _subscription?.cancel();
