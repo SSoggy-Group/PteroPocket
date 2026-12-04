@@ -64,8 +64,6 @@ class _PteropocketAppState extends State<PteropocketApp>
       title: 'Pteropocket',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      builder: (context, child) =>
-          NebulaBackground(child: child ?? const SizedBox.shrink()),
       home: AnimatedBuilder(
         animation: app,
         builder: (context, _) {

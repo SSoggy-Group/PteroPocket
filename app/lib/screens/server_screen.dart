@@ -47,8 +47,13 @@ class _ServerScreenState extends State<ServerScreen>
     widget.app.refreshStats();
   }
 
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
     _socket.dispose();
     super.dispose();
@@ -87,6 +92,55 @@ class _ServerScreenState extends State<ServerScreen>
     }
   }
 
+  Future<void> _showMore() async {
+    final current = _tabs.index;
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Palette.surface,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: Text('More', style: T.title),
+              ),
+              _MoreTile(
+                icon: Icons.inventory_2_outlined,
+                label: 'Backups',
+                index: 4,
+                active: current == 4,
+              ),
+              _MoreTile(
+                icon: Icons.lan_outlined,
+                label: 'Network',
+                index: 5,
+                active: current == 5,
+              ),
+              _MoreTile(
+                icon: Icons.tune_rounded,
+                label: 'Startup',
+                index: 6,
+                active: current == 6,
+              ),
+              _MoreTile(
+                icon: Icons.history_rounded,
+                label: 'Activity',
+                index: 7,
+                active: current == 7,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected != null) _tabs.animateTo(selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -101,8 +155,6 @@ class _ServerScreenState extends State<ServerScreen>
               name: _name,
               onRename: _rename,
             ),
-            _TabStrip(controller: _tabs),
-            const SizedBox(height: 8),
             Expanded(
               child: TabBarView(
                 controller: _tabs,
@@ -130,6 +182,10 @@ class _ServerScreenState extends State<ServerScreen>
                   ActivityTab(app: widget.app, server: widget.server),
                 ],
               ),
+            ),
+            SafeArea(
+              top: false,
+              child: _ServerNavBar(controller: _tabs, onMore: _showMore),
             ),
           ],
         ),
@@ -301,53 +357,103 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _TabStrip extends StatelessWidget {
-  const _TabStrip({required this.controller});
+class _ServerNavBar extends StatelessWidget {
+  const _ServerNavBar({required this.controller, required this.onMore});
 
   final TabController controller;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
+    final index = controller.index;
+    final selected = index <= 3 ? index : 4;
     return Container(
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Palette.border)),
+        color: Palette.surface,
+        border: Border(top: BorderSide(color: Palette.border)),
       ),
-      child: TabBar(
-        controller: controller,
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-        indicator: const UnderlineTabIndicator(
-          borderSide: BorderSide(color: Palette.accent, width: 2),
-          insets: EdgeInsets.symmetric(horizontal: 12),
-        ),
-        indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: Colors.transparent,
-        splashFactory: NoSplash.splashFactory,
-        overlayColor: WidgetStateProperty.all(Colors.transparent),
-        labelColor: Palette.text,
-        unselectedLabelColor: Palette.textMuted,
-        labelStyle: const TextStyle(
-          fontFamily: kSans,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontFamily: kSans,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w500,
-        ),
-        tabs: const [
-          Tab(height: 37, text: 'Overview'),
-          Tab(height: 37, text: 'Console'),
-          Tab(height: 37, text: 'Players'),
-          Tab(height: 37, text: 'Files'),
-          Tab(height: 37, text: 'Backups'),
-          Tab(height: 37, text: 'Network'),
-          Tab(height: 37, text: 'Startup'),
-          Tab(height: 37, text: 'Activity'),
+      child: NavigationBar(
+        height: 68,
+        selectedIndex: selected,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        indicatorColor: Palette.accentSoft,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (value) {
+          if (value == 4) {
+            onMore();
+          } else {
+            controller.animateTo(value);
+          }
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard_rounded),
+            label: 'Overview',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.terminal_outlined),
+            selectedIcon: Icon(Icons.terminal_rounded),
+            label: 'Console',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.group_outlined),
+            selectedIcon: Icon(Icons.group_rounded),
+            label: 'Players',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.folder_outlined),
+            selectedIcon: Icon(Icons.folder_rounded),
+            label: 'Files',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.more_horiz_rounded),
+            label: 'More',
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _MoreTile extends StatelessWidget {
+  const _MoreTile({
+    required this.icon,
+    required this.label,
+    required this.index,
+    required this.active,
+  });
+
+  final IconData icon;
+  final String label;
+  final int index;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: () => Navigator.of(context).pop(index),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+      leading: Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Palette.accentSoft,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, size: 17, color: Palette.accent),
+      ),
+      title: Text(
+        label,
+        style: T.body.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
+      ),
+      trailing: Icon(
+        active ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+        size: 18,
+        color: active ? Palette.accent : Palette.textMuted,
       ),
     );
   }

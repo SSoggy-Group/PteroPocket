@@ -80,6 +80,7 @@ class _ServersScreenState extends State<ServersScreen> {
               }).toList();
 
         return Scaffold(
+          drawer: _PanelDrawer(app: app),
           body: RefreshIndicator(
             color: Palette.accent,
             backgroundColor: Palette.cardHigh,
@@ -92,20 +93,18 @@ class _ServersScreenState extends State<ServersScreen> {
                   backgroundColor: Palette.bg,
                   surfaceTintColor: Colors.transparent,
                   scrolledUnderElevation: 0,
+                  leading: Builder(
+                    builder: (context) => IconButton(
+                      tooltip: 'Panels',
+                      onPressed: () => Scaffold.of(context).openDrawer(),
+                      icon: const Icon(Icons.menu_rounded, size: 22),
+                    ),
+                  ),
                   actions: [
                     IconButton(
                       tooltip: 'Refresh',
                       onPressed: app.refreshServers,
                       icon: const Icon(Icons.refresh_rounded, size: 20),
-                    ),
-                    IconButton(
-                      tooltip: 'Settings',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (context) => SettingsScreen(app: app),
-                        ),
-                      ),
-                      icon: const Icon(Icons.settings_outlined, size: 20),
                     ),
                     const SizedBox(width: 4),
                   ],
@@ -317,6 +316,165 @@ class _ServersScreenState extends State<ServersScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _PanelDrawer extends StatelessWidget {
+  const _PanelDrawer({required this.app});
+
+  final AppState app;
+
+  void _push(BuildContext context, Widget page) {
+    Navigator.of(context).pop();
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (context) => page));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      backgroundColor: Palette.surface,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 20),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                children: [
+                  const BrandMark(size: 34),
+                  const SizedBox(width: 11),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text(
+                        'PTEROPOCKET',
+                        style: TextStyle(
+                          fontFamily: kSans,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.7,
+                          color: Palette.text,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Client API',
+                        style: TextStyle(
+                          fontFamily: kMono,
+                          fontFamilyFallback: kMonoFallback,
+                          fontSize: 9,
+                          letterSpacing: 0.8,
+                          color: Palette.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+              child: Text('PANELS', style: T.tiny),
+            ),
+            for (final account in app.accounts)
+              ListTile(
+                selected: account.id == app.activeAccountId,
+                selectedTileColor: Palette.accentSoft,
+                selectedColor: Palette.accent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                leading: Icon(
+                  account.id == app.activeAccountId
+                      ? Icons.check_circle_rounded
+                      : Icons.dns_outlined,
+                  size: 19,
+                ),
+                title: Text(
+                  account.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: T.body.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                subtitle: Text(
+                  account.host,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: kMono,
+                    fontFamilyFallback: kMonoFallback,
+                    fontSize: 10,
+                    color: Palette.textMuted,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  if (account.id != app.activeAccountId) {
+                    app.setActiveAccount(account.id);
+                  }
+                },
+              ),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+              leading: const Icon(Icons.add_rounded, size: 19),
+              title: Text(
+                'Add panel',
+                style: T.body.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              onTap: () =>
+                  _push(context, ConnectScreen(app: app, asAddFlow: true)),
+            ),
+            const Divider(height: 26, color: Palette.border),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+              leading: const Icon(Icons.settings_outlined, size: 19),
+              title: Text(
+                'Settings',
+                style: T.body.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              onTap: () => _push(context, SettingsScreen(app: app)),
+            ),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+              leading: const Icon(Icons.refresh_rounded, size: 19),
+              title: Text(
+                'Refresh now',
+                style: T.body.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                app.refreshServers();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

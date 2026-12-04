@@ -623,6 +623,11 @@ class _OverviewTabState extends State<OverviewTab> {
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
+              const Text(
+                'SFTP uses your panel account password. The API key only authenticates the panel API.',
+                style: T.tiny,
+              ),
               if (_schedules.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const SectionLabel('Schedules'),

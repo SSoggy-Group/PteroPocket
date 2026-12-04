@@ -160,7 +160,7 @@ ThemeData buildTheme() {
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       },
     ),
-    scaffoldBackgroundColor: Colors.transparent,
+    scaffoldBackgroundColor: Palette.bg,
     canvasColor: Palette.bg,
     dividerColor: Palette.border,
     splashFactory: InkRipple.splashFactory,
@@ -211,6 +211,31 @@ ThemeData buildTheme() {
       circularTrackColor: Colors.transparent,
     ),
     iconTheme: const IconThemeData(color: Palette.textDim, size: 20),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Colors.transparent,
+      indicatorColor: Palette.accentSoft,
+      elevation: 0,
+      height: 68,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontFamily: kSans,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: states.contains(WidgetState.selected)
+              ? Palette.accent
+              : Palette.textMuted,
+        ),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 21,
+          color: states.contains(WidgetState.selected)
+              ? Palette.accent
+              : Palette.textMuted,
+        ),
+      ),
+    ),
     tooltipTheme: const TooltipThemeData(
       decoration: BoxDecoration(
         color: Palette.cardHigh,
