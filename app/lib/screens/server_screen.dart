@@ -27,7 +27,7 @@ class ServerScreen extends StatefulWidget {
 }
 
 class _ServerScreenState extends State<ServerScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabs;
   late final ConsoleSocket _socket;
   late String _name;
@@ -52,7 +52,16 @@ class _ServerScreenState extends State<ServerScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _socket.reconnect();
+      widget.app.refreshStats();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
     _socket.dispose();
@@ -183,10 +192,11 @@ class _ServerScreenState extends State<ServerScreen>
                 ],
               ),
             ),
-            SafeArea(
-              top: false,
-              child: _ServerNavBar(controller: _tabs, onMore: _showMore),
-            ),
+            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+              SafeArea(
+                top: false,
+                child: _ServerNavBar(controller: _tabs, onMore: _showMore),
+              ),
           ],
         ),
       ),
@@ -367,6 +377,27 @@ class _ServerNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final index = controller.index;
     final selected = index <= 3 ? index : 4;
+    final moreLabel = switch (index) {
+      4 => 'Backups',
+      5 => 'Network',
+      6 => 'Startup',
+      7 => 'Activity',
+      _ => 'More',
+    };
+    final moreIcon = switch (index) {
+      4 => Icons.inventory_2_outlined,
+      5 => Icons.lan_outlined,
+      6 => Icons.tune_rounded,
+      7 => Icons.history_rounded,
+      _ => Icons.more_horiz_rounded,
+    };
+    final moreSelectedIcon = switch (index) {
+      4 => Icons.inventory_2_rounded,
+      5 => Icons.lan_rounded,
+      6 => Icons.tune_rounded,
+      7 => Icons.history_rounded,
+      _ => Icons.more_horiz_rounded,
+    };
     return Container(
       decoration: const BoxDecoration(
         color: Palette.surface,
@@ -386,7 +417,7 @@ class _ServerNavBar extends StatelessWidget {
             controller.animateTo(value);
           }
         },
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
             selectedIcon: Icon(Icons.dashboard_rounded),
@@ -408,8 +439,9 @@ class _ServerNavBar extends StatelessWidget {
             label: 'Files',
           ),
           NavigationDestination(
-            icon: Icon(Icons.more_horiz_rounded),
-            label: 'More',
+            icon: Icon(moreIcon),
+            selectedIcon: Icon(moreSelectedIcon),
+            label: moreLabel,
           ),
         ],
       ),

@@ -292,7 +292,13 @@ class _ConsoleTabState extends State<ConsoleTab> {
                           case 'timestamps':
                             setState(() => _showTimestamps = !_showTimestamps);
                           case 'search':
-                            setState(() => _searching = !_searching);
+                            setState(() {
+                              _searching = !_searching;
+                              if (!_searching) {
+                                _searchController.clear();
+                                _search = '';
+                              }
+                            });
                           case 'copy':
                             Clipboard.setData(
                               ClipboardData(

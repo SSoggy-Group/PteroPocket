@@ -173,7 +173,7 @@ class _FilesTabState extends State<FilesTab>
 
   Future<void> _upload() async {
     final api = _api;
-    if (api == null) return;
+    if (api == null || _busyMessage != null) return;
     List<XFile> files;
     try {
       files = await openFiles();
