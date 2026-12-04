@@ -21,6 +21,7 @@ the panel's own web UI does. No proxy, no CORS config, no server of your own.
 - **Players** — whitelist, bans and ops from the server files; add/remove,
   ban/pardon, op/deop; online players from the console or mcsrvstat
 - **Backups** — list, create, delete, lock/unlock, copy a signed download link
+- **Schedules** — cron, tasks, next/last run and run-now
 - **Network** — allocations, primary port, copy address, make primary
 - **Startup** — read the startup command and edit egg variables
 - **Activity** — the server's audit log

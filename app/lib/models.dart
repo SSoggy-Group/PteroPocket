@@ -465,7 +465,10 @@ class ScheduleEntry {
     this.dayOfWeek = '',
     this.isActive = true,
     this.onlyWhenOnline = false,
+    this.isProcessing = false,
     this.nextRunAt,
+    this.lastRunAt,
+    this.tasks = const <ScheduleTask>[],
   });
 
   final int id;
@@ -477,7 +480,10 @@ class ScheduleEntry {
   final String dayOfWeek;
   final bool isActive;
   final bool onlyWhenOnline;
+  final bool isProcessing;
   final DateTime? nextRunAt;
+  final DateTime? lastRunAt;
+  final List<ScheduleTask> tasks;
 
   String get cron {
     final parts = [
@@ -491,7 +497,12 @@ class ScheduleEntry {
   }
 
   factory ScheduleEntry.fromJson(Map<String, dynamic> json) {
-    final data = unwrapAttributes(json);
+    final raw = asMap(json);
+    final data = unwrapAttributes(raw);
+    final relationships = asMap(raw['relationships']).isEmpty
+        ? asMap(data['relationships'])
+        : asMap(raw['relationships']);
+    final taskRows = asList(asMap(relationships['tasks'])['data']);
     return ScheduleEntry(
       id: asInt(data['id']),
       name: asString(data['name'], 'Schedule'),
@@ -502,7 +513,37 @@ class ScheduleEntry {
       dayOfWeek: asString(data['day_of_week']),
       isActive: asBool(data['is_active'], true),
       onlyWhenOnline: asBool(data['only_when_online']),
+      isProcessing: asBool(data['is_processing']),
       nextRunAt: asDate(data['next_run_at']),
+      lastRunAt: asDate(data['last_run_at']),
+      tasks: taskRows.map((row) => ScheduleTask.fromJson(asMap(row))).toList(),
+    );
+  }
+}
+
+class ScheduleTask {
+  const ScheduleTask({
+    required this.action,
+    this.payload = '',
+    this.timeOffset = 0,
+    this.sequence = 0,
+    this.continueOnFailure = false,
+  });
+
+  final String action;
+  final String payload;
+  final int timeOffset;
+  final int sequence;
+  final bool continueOnFailure;
+
+  factory ScheduleTask.fromJson(Map<String, dynamic> json) {
+    final data = unwrapAttributes(json);
+    return ScheduleTask(
+      action: asString(data['action'], 'task'),
+      payload: asString(data['payload']),
+      timeOffset: asInt(data['time_offset']),
+      sequence: asInt(data['sequence']),
+      continueOnFailure: asBool(data['continue_on_failure']),
     );
   }
 }

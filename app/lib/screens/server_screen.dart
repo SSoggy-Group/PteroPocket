@@ -14,6 +14,7 @@ import 'files_tab.dart';
 import 'network_tab.dart';
 import 'overview_tab.dart';
 import 'players_tab.dart';
+import 'schedules_tab.dart';
 import 'startup_tab.dart';
 
 class ServerScreen extends StatefulWidget {
@@ -38,7 +39,7 @@ class _ServerScreenState extends State<ServerScreen>
     super.initState();
     _name = widget.server.name;
     _description = widget.server.description;
-    _tabs = TabController(length: 8, vsync: this);
+    _tabs = TabController(length: 9, vsync: this);
     _socket = ConsoleSocket(
       api: widget.app.api!,
       serverUuid: widget.server.uuid,
@@ -131,16 +132,22 @@ class _ServerScreenState extends State<ServerScreen>
                 active: current == 5,
               ),
               _MoreTile(
-                icon: Icons.tune_rounded,
-                label: 'Startup',
+                icon: Icons.schedule_rounded,
+                label: 'Schedules',
                 index: 6,
                 active: current == 6,
               ),
               _MoreTile(
-                icon: Icons.history_rounded,
-                label: 'Activity',
+                icon: Icons.tune_rounded,
+                label: 'Startup',
                 index: 7,
                 active: current == 7,
+              ),
+              _MoreTile(
+                icon: Icons.history_rounded,
+                label: 'Activity',
+                index: 8,
+                active: current == 8,
               ),
             ],
           ),
@@ -187,6 +194,7 @@ class _ServerScreenState extends State<ServerScreen>
                   FilesTab(app: widget.app, server: widget.server),
                   BackupsTab(app: widget.app, server: widget.server),
                   NetworkTab(app: widget.app, server: widget.server),
+                  SchedulesTab(app: widget.app, server: widget.server),
                   StartupTab(app: widget.app, server: widget.server),
                   ActivityTab(app: widget.app, server: widget.server),
                 ],
@@ -380,22 +388,25 @@ class _ServerNavBar extends StatelessWidget {
     final moreLabel = switch (index) {
       4 => 'Backups',
       5 => 'Network',
-      6 => 'Startup',
-      7 => 'Activity',
+      6 => 'Schedules',
+      7 => 'Startup',
+      8 => 'Activity',
       _ => 'More',
     };
     final moreIcon = switch (index) {
       4 => Icons.inventory_2_outlined,
       5 => Icons.lan_outlined,
-      6 => Icons.tune_rounded,
-      7 => Icons.history_rounded,
+      6 => Icons.schedule_outlined,
+      7 => Icons.tune_rounded,
+      8 => Icons.history_rounded,
       _ => Icons.more_horiz_rounded,
     };
     final moreSelectedIcon = switch (index) {
       4 => Icons.inventory_2_rounded,
       5 => Icons.lan_rounded,
-      6 => Icons.tune_rounded,
-      7 => Icons.history_rounded,
+      6 => Icons.schedule_rounded,
+      7 => Icons.tune_rounded,
+      8 => Icons.history_rounded,
       _ => Icons.more_horiz_rounded,
     };
     return Container(
