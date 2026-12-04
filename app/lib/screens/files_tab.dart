@@ -25,6 +25,8 @@ class _FilesTabState extends State<FilesTab>
   String _directory = '/';
   List<FileEntry> _entries = const <FileEntry>[];
   bool _loading = true;
+  bool _selecting = false;
+  final Set<String> _selected = <String>{};
   String? _error;
   String? _busyMessage;
 
@@ -66,8 +68,85 @@ class _FilesTabState extends State<FilesTab>
     setState(() {
       _directory = directory;
       _entries = const <FileEntry>[];
+      _selected.clear();
+      _selecting = false;
     });
     _load();
+  }
+
+  void _enterSelection(FileEntry entry) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selecting = true;
+      _selected.add(entry.name);
+    });
+  }
+
+  void _toggleSelection(FileEntry entry) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (!_selected.remove(entry.name)) {
+        _selected.add(entry.name);
+      }
+      if (_selected.isEmpty) _selecting = false;
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selected.clear();
+      _selecting = false;
+    });
+  }
+
+  void _selectAll() {
+    setState(() {
+      _selected
+        ..clear()
+        ..addAll(_entries.map((entry) => entry.name));
+    });
+  }
+
+  Future<void> _bulkDelete() async {
+    if (_selected.isEmpty) return;
+    final count = _selected.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete $count item${count == 1 ? '' : 's'}?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Palette.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final names = _selected.toList();
+    await _run(
+      'Deleting',
+      () => _api!.deleteFiles(widget.server.uuid, _directory, names),
+    );
+    if (mounted) _exitSelection();
+  }
+
+  Future<void> _bulkZip() async {
+    if (_selected.isEmpty) return;
+    final names = _selected.toList();
+    await _run(
+      'Compressing',
+      () => _api!.compressFiles(widget.server.uuid, _directory, names),
+    );
+    if (mounted) _exitSelection();
   }
 
   void _toast(String message) {
@@ -150,39 +229,43 @@ class _FilesTabState extends State<FilesTab>
     }
   }
 
+  Future<void> _showActions(FileEntry entry) async {
+    final path = joinPath(_directory, entry.name);
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => _FileActions(
+        entry: entry,
+        onRename: _rename,
+        onDelete: _delete,
+        onDownload: entry.isFile ? () => _copyDownload(entry) : null,
+        onCompress: () => _run(
+          'Compressing',
+          () =>
+              _api!.compressFiles(widget.server.uuid, _directory, [entry.name]),
+        ),
+        onExtract: entry.isArchive
+            ? () => _run(
+                'Extracting',
+                () => _api!.decompressFile(
+                  widget.server.uuid,
+                  _directory,
+                  entry.name,
+                ),
+              )
+            : null,
+        onCopyName: () {
+          Clipboard.setData(ClipboardData(text: path));
+          _toast('Copied $path');
+        },
+      ),
+    );
+  }
+
   Future<void> _openFile(FileEntry entry) async {
     final path = joinPath(_directory, entry.name);
 
     if (!entry.isEditable) {
-      await showModalBottomSheet<void>(
-        context: context,
-        builder: (context) => _FileActions(
-          entry: entry,
-          onRename: _rename,
-          onDelete: _delete,
-          onDownload: entry.isFile ? () => _copyDownload(entry) : null,
-          onCompress: () => _run(
-            'Compressing',
-            () => _api!.compressFiles(widget.server.uuid, _directory, [
-              entry.name,
-            ]),
-          ),
-          onExtract: entry.isArchive
-              ? () => _run(
-                  'Extracting',
-                  () => _api!.decompressFile(
-                    widget.server.uuid,
-                    _directory,
-                    entry.name,
-                  ),
-                )
-              : null,
-          onCopyName: () {
-            Clipboard.setData(ClipboardData(text: path));
-            _toast('Copied $path');
-          },
-        ),
-      );
+      await _showActions(entry);
       return;
     }
 
@@ -333,69 +416,97 @@ class _FilesTabState extends State<FilesTab>
       onRefresh: _load,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 26,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        _Crumb(
-                          label: 'root',
-                          muted: segments.isEmpty,
-                          onTap: _directory == '/' ? null : () => _enter('/'),
-                        ),
-                        for (
-                          var index = 0;
-                          index < segments.length;
-                          index++
-                        ) ...[
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 2),
-                            child: Icon(
-                              Icons.chevron_right_rounded,
-                              size: 14,
-                              color: Palette.textMuted,
-                            ),
-                          ),
-                          _Crumb(
-                            label: segments[index],
-                            muted: index == segments.length - 1,
-                            onTap: index == segments.length - 1
-                                ? null
-                                : () => _enter(
-                                    '/${segments.sublist(0, index + 1).join('/')}',
-                                  ),
-                          ),
-                        ],
-                      ],
+          if (_selecting)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Cancel selection',
+                    onPressed: _exitSelection,
+                    icon: const Icon(Icons.close_rounded, size: 19),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${_selected.length} selected',
+                      style: T.title.copyWith(fontSize: 17),
                     ),
                   ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Upload files',
-                  onPressed: _upload,
-                  icon: const Icon(Icons.upload_file_rounded, size: 18),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'New folder',
-                  onPressed: _createFolder,
-                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Refresh',
-                  onPressed: _load,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                ),
-              ],
+                  IconButton(
+                    tooltip: 'Select all',
+                    onPressed: _selectAll,
+                    icon: const Icon(Icons.select_all_rounded, size: 19),
+                  ),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 26,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          _Crumb(
+                            label: 'root',
+                            muted: segments.isEmpty,
+                            onTap: _directory == '/' ? null : () => _enter('/'),
+                          ),
+                          for (
+                            var index = 0;
+                            index < segments.length;
+                            index++
+                          ) ...[
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 2),
+                              child: Icon(
+                                Icons.chevron_right_rounded,
+                                size: 14,
+                                color: Palette.textMuted,
+                              ),
+                            ),
+                            _Crumb(
+                              label: segments[index],
+                              muted: index == segments.length - 1,
+                              onTap: index == segments.length - 1
+                                  ? null
+                                  : () => _enter(
+                                      '/${segments.sublist(0, index + 1).join('/')}',
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Upload files',
+                    onPressed: _upload,
+                    icon: const Icon(Icons.upload_file_rounded, size: 18),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'New folder',
+                    onPressed: _createFolder,
+                    icon: const Icon(
+                      Icons.create_new_folder_outlined,
+                      size: 18,
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Refresh',
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                  ),
+                ],
+              ),
             ),
-          ),
           if (_busyMessage != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -448,15 +559,101 @@ class _FilesTabState extends State<FilesTab>
                       final entry = _entries[index];
                       return _FileRow(
                         entry: entry,
-                        onTap: () => entry.isFile
+                        selected: _selected.contains(entry.name),
+                        selecting: _selecting,
+                        onOpen: () => entry.isFile
                             ? _openFile(entry)
                             : _enter(joinPath(_directory, entry.name)),
-                        onLongPress: () => _openFile(entry),
+                        onSelect: () {
+                          if (_selecting) {
+                            _toggleSelection(entry);
+                          } else {
+                            _enterSelection(entry);
+                          }
+                        },
+                        onActions: () => _showActions(entry),
                       );
                     },
                   ),
           ),
+          if (_selecting)
+            _BulkBar(
+              count: _selected.length,
+              busy: _busyMessage != null,
+              onDelete: _bulkDelete,
+              onZip: _bulkZip,
+              onCancel: _exitSelection,
+            ),
         ],
+      ),
+    );
+  }
+}
+
+class _BulkBar extends StatelessWidget {
+  const _BulkBar({
+    required this.count,
+    required this.busy,
+    required this.onDelete,
+    required this.onZip,
+    required this.onCancel,
+  });
+
+  final int count;
+  final bool busy;
+  final VoidCallback onDelete;
+  final VoidCallback onZip;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Palette.surface,
+        border: Border(top: BorderSide(color: Palette.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy || count == 0 ? null : onDelete,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                  label: Text('Delete $count'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Palette.danger,
+                    side: BorderSide(
+                      color: Palette.danger.withValues(alpha: 0.35),
+                    ),
+                    minimumSize: const Size(0, 40),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy || count == 0 ? null : onZip,
+                  icon: const Icon(Icons.folder_zip_outlined, size: 16),
+                  label: const Text('Zip'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Palette.accent,
+                    side: const BorderSide(color: Palette.border),
+                    minimumSize: const Size(0, 40),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Cancel',
+                onPressed: onCancel,
+                icon: const Icon(Icons.close_rounded, size: 19),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -524,25 +721,34 @@ class _Crumb extends StatelessWidget {
 class _FileRow extends StatelessWidget {
   const _FileRow({
     required this.entry,
-    required this.onTap,
-    required this.onLongPress,
+    required this.selected,
+    required this.selecting,
+    required this.onOpen,
+    required this.onSelect,
+    required this.onActions,
   });
 
   final FileEntry entry;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final bool selected;
+  final bool selecting;
+  final VoidCallback onOpen;
+  final VoidCallback onSelect;
+  final VoidCallback onActions;
 
   @override
   Widget build(BuildContext context) {
     final tint = entry.isFile ? Palette.accent : Palette.orange;
     final ext = entry.extension.toUpperCase();
+    final background = selected
+        ? Color.alphaBlend(Palette.accent.withValues(alpha: 0.12), Palette.card)
+        : Palette.card;
 
     return Material(
-      color: Palette.card,
+      color: background,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
+        onTap: selecting ? onSelect : onOpen,
+        onLongPress: selecting ? null : onSelect,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -599,11 +805,21 @@ class _FileRow extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 17,
-                color: Palette.textMuted,
-              ),
+              if (selecting)
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 19,
+                  color: selected ? Palette.accent : Palette.textMuted,
+                )
+              else
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Actions',
+                  onPressed: onActions,
+                  icon: const Icon(Icons.more_horiz_rounded, size: 18),
+                ),
             ],
           ),
         ),

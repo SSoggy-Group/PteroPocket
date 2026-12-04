@@ -16,7 +16,8 @@ the panel's own web UI does. No proxy, no CORS config, no server of your own.
 - **Console** — real websocket to the node (Wings): live output, ANSI stripped,
   command history persisted per server, reconnect with backoff
 - **Files** — browse, open and edit text files, rename, new folder, delete,
-  compress to `.zip` / `.tar.gz`, extract archives
+  compress to `.zip` / `.tar.gz`, extract archives, multi-select bulk
+  delete/zip, upload via the signed URL
 - **Players** — whitelist, bans and ops from the server files; add/remove,
   ban/pardon, op/deop; online players from the console or mcsrvstat
 - **Backups** — list, create, delete, lock/unlock, copy a signed download link
