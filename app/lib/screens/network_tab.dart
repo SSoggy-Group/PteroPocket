@@ -106,15 +106,13 @@ class _NetworkTabState extends State<NetworkTab> {
             const SizedBox(height: 12),
           ],
           if (_loading && _allocations.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 60),
-              child: Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
+            Column(
+              children: [
+                for (var index = 0; index < 3; index++) ...[
+                  const CardSkeleton(lines: 2),
+                  const SizedBox(height: 10),
+                ],
+              ],
             )
           else if (_allocations.isEmpty && _error == null)
             const EmptyState(

@@ -968,3 +968,40 @@ class _SkeletonState extends State<Skeleton>
     );
   }
 }
+
+/// Generic loading card for list/detail screens that don't need a bespoke
+/// skeleton shape. Matches the tonal card geometry used across the app.
+class CardSkeleton extends StatelessWidget {
+  const CardSkeleton({super.key, this.lines = 2, this.leading = true});
+
+  final int lines;
+  final bool leading;
+
+  @override
+  Widget build(BuildContext context) {
+    return PCard(
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (leading) ...[
+            const Skeleton(width: 36, height: 36, radius: 10),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Skeleton(width: 140, height: 12),
+                for (var index = 0; index < lines; index++) ...[
+                  const SizedBox(height: 8),
+                  const Skeleton(height: 9),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

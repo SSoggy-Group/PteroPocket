@@ -132,15 +132,16 @@ class _StartupTabState extends State<StartupTab> {
             const SizedBox(height: 14),
           ],
           if (_loading && config == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 60),
-              child: Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
+            const Column(
+              children: [
+                CardSkeleton(lines: 2),
+                SizedBox(height: 18),
+                CardSkeleton(lines: 3, leading: false),
+                SizedBox(height: 10),
+                CardSkeleton(lines: 3, leading: false),
+                SizedBox(height: 10),
+                CardSkeleton(lines: 3, leading: false),
+              ],
             )
           else if (config == null)
             const EmptyState(
