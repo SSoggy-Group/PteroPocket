@@ -85,7 +85,7 @@ class _OverviewTabState extends State<OverviewTab> {
 
   Future<void> _power(String signal) async {
     final app = widget.app;
-    if (app.api == null || app.pendingPowerUuid != null) return;
+    if (app.api == null || app.isPowerPending(widget.server.uuid)) return;
 
     if (signal != 'start') {
       final confirmed = await _confirmPower(signal);
@@ -96,7 +96,7 @@ class _OverviewTabState extends State<OverviewTab> {
     try {
       await app.sendPower(widget.server.uuid, signal);
       if (!mounted) return;
-      _toast(app.powerNotice ?? 'Power action sent');
+      _toast(app.powerNoticeFor(widget.server.uuid) ?? 'Power action sent');
     } on ApiException catch (failure) {
       if (!mounted) return;
       _toast(failure.message);
@@ -191,7 +191,7 @@ class _OverviewTabState extends State<OverviewTab> {
         final running = state == 'running';
         final transitioning = state == 'starting' || state == 'stopping';
         final online = running || transitioning;
-        final powerPending = widget.app.pendingPowerUuid == widget.server.uuid;
+        final powerPending = widget.app.isPowerPending(widget.server.uuid);
         final canStart =
             widget.app.api?.can(widget.server.uuid, 'control.start') ?? true;
         final canRestart =
@@ -225,7 +225,9 @@ class _OverviewTabState extends State<OverviewTab> {
             children: [
               if (powerPending) ...[
                 _PowerPending(
-                  message: widget.app.powerNotice ?? 'Waiting for the node…',
+                  message:
+                      widget.app.powerNoticeFor(widget.server.uuid) ??
+                      'Waiting for the node…',
                 ),
                 const SizedBox(height: 12),
               ],
@@ -305,7 +307,10 @@ class _OverviewTabState extends State<OverviewTab> {
                           enabled: !powerPending && !online && canStart,
                           busy:
                               powerPending &&
-                              widget.app.pendingPowerSignal == 'start',
+                              widget.app.pendingPowerSignalFor(
+                                    widget.server.uuid,
+                                  ) ==
+                                  'start',
                           onPressed: () => _power('start'),
                         ),
                         const SizedBox(width: 8),
@@ -316,7 +321,10 @@ class _OverviewTabState extends State<OverviewTab> {
                           enabled: !powerPending && running && canRestart,
                           busy:
                               powerPending &&
-                              widget.app.pendingPowerSignal == 'restart',
+                              widget.app.pendingPowerSignalFor(
+                                    widget.server.uuid,
+                                  ) ==
+                                  'restart',
                           onPressed: () => _power('restart'),
                         ),
                         const SizedBox(width: 8),
@@ -327,7 +335,10 @@ class _OverviewTabState extends State<OverviewTab> {
                           enabled: !powerPending && running && canStop,
                           busy:
                               powerPending &&
-                              widget.app.pendingPowerSignal == 'stop',
+                              widget.app.pendingPowerSignalFor(
+                                    widget.server.uuid,
+                                  ) ==
+                                  'stop',
                           onPressed: () => _power('stop'),
                         ),
                         const SizedBox(width: 8),
@@ -338,7 +349,10 @@ class _OverviewTabState extends State<OverviewTab> {
                           enabled: !powerPending && online && canKill,
                           busy:
                               powerPending &&
-                              widget.app.pendingPowerSignal == 'kill',
+                              widget.app.pendingPowerSignalFor(
+                                    widget.server.uuid,
+                                  ) ==
+                                  'kill',
                           onPressed: () => _power('kill'),
                         ),
                       ],

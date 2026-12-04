@@ -190,7 +190,9 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = statusColor(status);
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 9,
         vertical: compact ? 3 : 4,

@@ -186,7 +186,18 @@ class _FilesTabState extends State<FilesTab>
     var uploaded = 0;
     for (final file in files) {
       if (!mounted) return;
-      final bytes = await file.readAsBytes();
+      List<int> bytes;
+      try {
+        final length = await file.length();
+        if (length > 50 * 1024 * 1024) {
+          _toast('${file.name} is over the 50 MB upload limit.');
+          continue;
+        }
+        bytes = await file.readAsBytes();
+      } catch (_) {
+        if (mounted) _toast('Could not read ${file.name}.');
+        continue;
+      }
       if (bytes.length > 50 * 1024 * 1024) {
         _toast('${file.name} is over the 50 MB upload limit.');
         continue;
@@ -233,6 +244,7 @@ class _FilesTabState extends State<FilesTab>
     final path = joinPath(_directory, entry.name);
     await showModalBottomSheet<void>(
       context: context,
+      showDragHandle: true,
       builder: (context) => _FileActions(
         entry: entry,
         onRename: _rename,
@@ -542,10 +554,16 @@ class _FilesTabState extends State<FilesTab>
                 : _entries.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    children: const [
+                    children: [
                       EmptyState(
                         icon: Icons.folder_open_outlined,
                         title: 'This folder is empty',
+                        action: PrimaryButton(
+                          label: 'Upload files',
+                          icon: Icons.upload_file_rounded,
+                          expand: false,
+                          onPressed: _upload,
+                        ),
                       ),
                     ],
                   )

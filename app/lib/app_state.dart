@@ -20,12 +20,16 @@ class AppState extends ChangeNotifier {
   String? serversError;
   DateTime? lastSynced;
 
-  /// Power actions are async on the node. Keep the request visible until the
-  /// node reports a new state (or we time out), instead of silently firing it.
-  String? pendingPowerUuid;
-  String? pendingPowerSignal;
-  String? powerNotice;
-  bool powerFailed = false;
+  /// Power actions are async on the node. They are tracked per server so a
+  /// slow restart on one server does not block actions on another.
+  final Map<String, String> _pendingPowerSignals = <String, String>{};
+  final Map<String, String> _powerNotices = <String, String>{};
+  final Set<String> _powerFailed = <String>{};
+
+  bool isPowerPending(String uuid) => _pendingPowerSignals.containsKey(uuid);
+  String? pendingPowerSignalFor(String uuid) => _pendingPowerSignals[uuid];
+  String? powerNoticeFor(String uuid) => _powerNotices[uuid];
+  bool powerFailedFor(String uuid) => _powerFailed.contains(uuid);
 
   Timer? _pollTimer;
   bool _refreshingStats = false;
@@ -114,6 +118,9 @@ class AppState extends ChangeNotifier {
     api = PteroApi(candidate);
     activeAccountId = candidate.id;
     stats.clear();
+    _pendingPowerSignals.clear();
+    _powerNotices.clear();
+    _powerFailed.clear();
     cpuHistory.clear();
     servers = const <ServerSummary>[];
     serversError = null;
@@ -129,6 +136,9 @@ class AppState extends ChangeNotifier {
     api?.close();
     api = null;
     stats.clear();
+    _pendingPowerSignals.clear();
+    _powerNotices.clear();
+    _powerFailed.clear();
     cpuHistory.clear();
     servers = const <ServerSummary>[];
     serversError = null;
@@ -148,6 +158,9 @@ class AppState extends ChangeNotifier {
       api = null;
       activeAccountId = null;
       stats.clear();
+      _pendingPowerSignals.clear();
+      _powerNotices.clear();
+      _powerFailed.clear();
       cpuHistory.clear();
       servers = const <ServerSummary>[];
       serversError = null;
@@ -171,6 +184,9 @@ class AppState extends ChangeNotifier {
     accounts = <Account>[];
     activeAccountId = null;
     stats.clear();
+    _pendingPowerSignals.clear();
+    _powerNotices.clear();
+    _powerFailed.clear();
     cpuHistory.clear();
     servers = const <ServerSummary>[];
     serversError = null;
@@ -254,30 +270,28 @@ class AppState extends ChangeNotifier {
   };
 
   /// Sends a power signal and keeps polling until the node reports a new
-  /// state. The UI shows [powerNotice] the whole time, so a slow node does not
-  /// look like a dead button.
+  /// state. The UI shows the per-server notice the whole time, so a slow node
+  /// does not look like a dead button.
   Future<void> sendPower(String uuid, String signal) async {
     final client = api;
-    if (client == null || pendingPowerUuid != null) return;
+    if (client == null || _pendingPowerSignals.containsKey(uuid)) return;
 
-    pendingPowerUuid = uuid;
-    pendingPowerSignal = signal;
-    powerFailed = false;
-    powerNotice = 'Sending ${_powerLabel(signal).toLowerCase()}…';
+    _pendingPowerSignals[uuid] = signal;
+    _powerFailed.remove(uuid);
+    _powerNotices[uuid] = 'Sending ${_powerLabel(signal).toLowerCase()}…';
     notifyListeners();
 
     try {
       await client.power(uuid, signal);
     } on ApiException catch (failure) {
-      pendingPowerUuid = null;
-      pendingPowerSignal = null;
-      powerFailed = true;
-      powerNotice = failure.message;
+      _pendingPowerSignals.remove(uuid);
+      _powerFailed.add(uuid);
+      _powerNotices[uuid] = failure.message;
       notifyListeners();
       rethrow;
     }
 
-    powerNotice = '${_powerLabel(signal)} sent — waiting for the node';
+    _powerNotices[uuid] = '${_powerLabel(signal)} sent — waiting for the node';
     notifyListeners();
     await _awaitPowerState(uuid, signal, client);
   }
@@ -295,7 +309,7 @@ class AppState extends ChangeNotifier {
 
     for (var attempt = 0; attempt < 20; attempt++) {
       await Future<void>.delayed(const Duration(seconds: 2));
-      if (pendingPowerUuid != uuid) return;
+      if (!_pendingPowerSignals.containsKey(uuid)) return;
 
       try {
         final next = await client.resources(uuid);
@@ -306,24 +320,22 @@ class AppState extends ChangeNotifier {
         final reached =
             next.state == target && (signal != 'restart' || sawChange);
         if (reached) {
-          pendingPowerUuid = null;
-          pendingPowerSignal = null;
-          powerFailed = false;
-          powerNotice = 'Server is ${next.state}.';
+          _pendingPowerSignals.remove(uuid);
+          _powerFailed.remove(uuid);
+          _powerNotices[uuid] = 'Server is ${next.state}.';
           notifyListeners();
           return;
         }
       } on ApiException catch (failure) {
-        powerFailed = true;
-        powerNotice = 'Node not reporting: ${failure.message}';
+        _powerFailed.add(uuid);
+        _powerNotices[uuid] = 'Node not reporting: ${failure.message}';
         notifyListeners();
       }
     }
 
-    pendingPowerUuid = null;
-    pendingPowerSignal = null;
-    powerFailed = true;
-    powerNotice = signal == 'restart' && !sawChange
+    _pendingPowerSignals.remove(uuid);
+    _powerFailed.add(uuid);
+    _powerNotices[uuid] = signal == 'restart' && !sawChange
         ? 'The node still reports the old state. Check the console for errors.'
         : 'No state change from the node after 40s.';
     notifyListeners();

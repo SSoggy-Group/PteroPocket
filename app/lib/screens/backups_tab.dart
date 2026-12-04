@@ -252,12 +252,19 @@ class _BackupsTabState extends State<BackupsTab>
               ),
             )
           else if (_backups.isEmpty)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyState(
                 icon: Icons.inventory_2_outlined,
                 title: 'No backups yet',
                 body: 'Create one before you change a plugin or a world file.',
+                action: PrimaryButton(
+                  label: 'Create backup',
+                  icon: Icons.add_rounded,
+                  expand: false,
+                  loading: _creating,
+                  onPressed: _creating ? null : _create,
+                ),
               ),
             )
           else

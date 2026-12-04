@@ -8,6 +8,7 @@ import '../format.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'connect_screen.dart';
 import 'server_screen.dart';
 import 'settings_screen.dart';
 
@@ -22,6 +23,7 @@ class ServersScreen extends StatefulWidget {
 
 class _ServersScreenState extends State<ServersScreen> {
   String _query = '';
+  String _filter = 'all';
   @override
   void initState() {
     super.initState();
@@ -59,9 +61,7 @@ class _ServersScreenState extends State<ServersScreen> {
             .where((server) => app.stateFor(server) == 'running')
             .length;
         final synced = app.lastSynced;
-        final syncLabel = synced == null
-            ? '—'
-            : '${synced.hour.toString().padLeft(2, '0')}:${synced.minute.toString().padLeft(2, '0')}';
+
         final cpuValues = servers
             .map((server) => app.statsFor(server.uuid)?.cpuPercent)
             .whereType<double>()
@@ -149,7 +149,12 @@ class _ServersScreenState extends State<ServersScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                Text('Synced $syncLabel', style: T.small),
+                                Text(
+                                  synced == null
+                                      ? 'Not synced yet'
+                                      : 'Synced ${formatRelative(synced)}',
+                                  style: T.small,
+                                ),
                                 const SizedBox(height: 11),
                                 Row(
                                   children: [
@@ -204,6 +209,35 @@ class _ServersScreenState extends State<ServersScreen> {
                     ),
                   ),
                 ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _ServerFilterChip(
+                          label: 'All',
+                          count: servers.length,
+                          selected: _filter == 'all',
+                          onTap: () => setState(() => _filter = 'all'),
+                        ),
+                        _ServerFilterChip(
+                          label: 'Online',
+                          count: online,
+                          selected: _filter == 'online',
+                          onTap: () => setState(() => _filter = 'online'),
+                        ),
+                        _ServerFilterChip(
+                          label: 'Offline',
+                          count: servers.length - online,
+                          selected: _filter == 'offline',
+                          onTap: () => setState(() => _filter = 'offline'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 if (app.serversError != null)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -229,13 +263,24 @@ class _ServersScreenState extends State<ServersScreen> {
                     ),
                   )
                 else if (servers.isEmpty && app.serversError == null)
-                  const SliverFillRemaining(
+                  SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyState(
                       icon: Icons.dns_outlined,
                       title: 'No servers on this account',
                       body:
                           'This API key can only see servers the panel account owns.',
+                      action: PrimaryButton(
+                        label: 'Add another panel',
+                        icon: Icons.add_rounded,
+                        expand: false,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (context) =>
+                                ConnectScreen(app: app, asAddFlow: true),
+                          ),
+                        ),
+                      ),
                     ),
                   )
                 else if (filtered.isEmpty)
@@ -276,6 +321,42 @@ class _ServersScreenState extends State<ServersScreen> {
   }
 }
 
+class _ServerFilterChip extends StatelessWidget {
+  const _ServerFilterChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text('$label $count'),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      backgroundColor: Palette.card,
+      selectedColor: Palette.accentSoft,
+      side: BorderSide(color: selected ? Palette.accentBorder : Palette.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      labelStyle: TextStyle(
+        fontFamily: kSans,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: selected ? Palette.accent : Palette.textDim,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
 class _OnlineRing extends StatelessWidget {
   const _OnlineRing({required this.value, required this.center});
 
@@ -287,17 +368,22 @@ class _OnlineRing extends StatelessWidget {
     return SizedBox(
       width: 66,
       height: 66,
-      child: CustomPaint(
-        painter: _RingPainter(value: value),
-        child: Center(
-          child: Text(
-            center,
-            style: const TextStyle(
-              fontFamily: kSans,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.3,
-              color: Palette.text,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: value.clamp(0.0, 1.0)),
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeOutCubic,
+        builder: (context, animated, _) => CustomPaint(
+          painter: _RingPainter(value: animated),
+          child: Center(
+            child: Text(
+              center,
+              style: const TextStyle(
+                fontFamily: kSans,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.3,
+                color: Palette.text,
+              ),
             ),
           ),
         ),

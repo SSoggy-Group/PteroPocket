@@ -160,7 +160,7 @@ class _TopBar extends StatelessWidget {
       builder: (context, _) {
         final state = socket.serverState ?? app.stateFor(server);
         final address = server.primaryAddress;
-        final pendingPower = app.pendingPowerUuid == server.uuid;
+        final pendingPower = app.isPowerPending(server.uuid);
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 8, 8),
