@@ -80,6 +80,7 @@ class ConsoleSocket extends ChangeNotifier {
     diagnostic = null;
     socketHost = null;
     if (!api.can(serverUuid, 'websocket.connect')) {
+      _opening = false;
       connected = false;
       error = 'This API key does not have websocket.connect.';
       diagnostic = 'Missing websocket.connect in meta.user_permissions.';

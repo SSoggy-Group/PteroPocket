@@ -39,6 +39,18 @@ String formatRelative(DateTime? time) {
   return formatDate(time);
 }
 
+/// For future timestamps such as a schedule's next run.
+String formatUntil(DateTime? time) {
+  if (time == null) return '—';
+  final diff = time.difference(DateTime.now());
+  if (diff.isNegative || diff.inSeconds < 30) return 'now';
+  if (diff.inSeconds < 60) return 'in ${diff.inSeconds}s';
+  if (diff.inMinutes < 60) return 'in ${diff.inMinutes}m';
+  if (diff.inHours < 24) return 'in ${diff.inHours}h ${diff.inMinutes % 60}m';
+  if (diff.inDays < 7) return 'in ${diff.inDays}d';
+  return formatDate(time);
+}
+
 String formatDate(DateTime? time) {
   if (time == null) return '—';
   const months = [

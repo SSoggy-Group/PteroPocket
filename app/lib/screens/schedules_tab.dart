@@ -207,7 +207,7 @@ class _ScheduleCard extends StatelessWidget {
               Text(
                 schedule.nextRunAt == null
                     ? 'no next run'
-                    : 'next ${formatRelative(schedule.nextRunAt)}',
+                    : 'next ${formatUntil(schedule.nextRunAt)}',
                 style: T.tiny,
               ),
             ],

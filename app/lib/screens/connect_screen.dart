@@ -59,6 +59,58 @@ class _ConnectScreenState extends State<ConnectScreen> {
     }
   }
 
+  Future<void> _pasteKey() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty) return;
+    setState(() {
+      _key.text = text;
+      _obscure = false;
+    });
+  }
+
+  void _showKeyHelp() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Palette.surface,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Get a client key', style: T.title),
+              const SizedBox(height: 14),
+              const _KeyStep(
+                title: 'Pterodactyl',
+                body:
+                    'Sign in, open your avatar → API Credentials → Create Credentials. Copy the ptlc_… key.',
+              ),
+              const SizedBox(height: 12),
+              const _KeyStep(
+                title: 'Hydrodactyl',
+                body:
+                    'Sign in, open Account → API Keys → Create API Key. Copy the hydro_… key.',
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'The key is shown once. It is the app\'s only login. SFTP uses your panel password, not this key.',
+                style: T.small,
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: 'Got it',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 300;
@@ -177,14 +229,28 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     hint: 'ptlc_… or hydro_…',
                     mono: true,
                     obscure: _obscure,
-                    suffix: IconButton(
-                      onPressed: () => setState(() => _obscure = !_obscure),
-                      icon: Icon(
-                        _obscure
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        size: 18,
-                      ),
+                    suffix: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Paste key',
+                          onPressed: _pasteKey,
+                          icon: const Icon(
+                            Icons.content_paste_rounded,
+                            size: 17,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _obscure ? 'Show key' : 'Hide key',
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: Icon(
+                            _obscure
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 18,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -220,7 +286,22 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       color: Palette.textMuted,
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 2),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _showKeyHelp,
+                      icon: const Icon(Icons.key_rounded, size: 15),
+                      label: const Text('How to get a key'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Palette.accent,
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   const Text(
                     'HTTPS only. A panel served over plain http:// will not connect.',
                     style: T.tiny,
@@ -230,6 +311,31 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _KeyStep extends StatelessWidget {
+  const _KeyStep({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.only(left: 11),
+      decoration: const BoxDecoration(
+        border: Border(left: BorderSide(color: Palette.accent, width: 2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: T.body.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(body, style: T.small),
+        ],
       ),
     );
   }

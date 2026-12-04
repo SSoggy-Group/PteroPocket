@@ -69,7 +69,11 @@ class Account {
   final String baseUrl;
   final String apiKey;
 
-  String get host => Uri.tryParse(baseUrl)?.host ?? baseUrl;
+  String get host {
+    final uri = Uri.tryParse(baseUrl);
+    if (uri == null || uri.host.isEmpty) return baseUrl;
+    return uri.host;
+  }
 
   String get maskedKey {
     if (apiKey.length <= 8) return '••••';
@@ -503,14 +507,18 @@ class ScheduleEntry {
         ? asMap(data['relationships'])
         : asMap(raw['relationships']);
     final taskRows = asList(asMap(relationships['tasks'])['data']);
+    final cron = asMap(data['cron']);
     return ScheduleEntry(
       id: asInt(data['id']),
       name: asString(data['name'], 'Schedule'),
-      minute: asString(data['minute']),
-      hour: asString(data['hour']),
-      dayOfMonth: asString(data['day_of_month']),
-      month: asString(data['month']),
-      dayOfWeek: asString(data['day_of_week']),
+      minute: asString(data['minute'], asString(cron['minute'])),
+      hour: asString(data['hour'], asString(cron['hour'])),
+      dayOfMonth: asString(
+        data['day_of_month'],
+        asString(cron['day_of_month']),
+      ),
+      month: asString(data['month'], asString(cron['month'])),
+      dayOfWeek: asString(data['day_of_week'], asString(cron['day_of_week'])),
       isActive: asBool(data['is_active'], true),
       onlyWhenOnline: asBool(data['only_when_online']),
       isProcessing: asBool(data['is_processing']),

@@ -22,6 +22,7 @@ class ServersScreen extends StatefulWidget {
 }
 
 class _ServersScreenState extends State<ServersScreen> {
+  final TextEditingController _searchController = TextEditingController();
   String _query = '';
   String _filter = 'all';
   @override
@@ -38,6 +39,7 @@ class _ServersScreenState extends State<ServersScreen> {
   @override
   void dispose() {
     widget.app.stopPolling();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -180,6 +182,7 @@ class _ServersScreenState extends State<ServersScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                     child: SearchBar(
+                      controller: _searchController,
                       hintText: 'Search servers',
                       leading: const Icon(Icons.search_rounded, size: 19),
                       elevation: const WidgetStatePropertyAll(0.0),
@@ -204,6 +207,17 @@ class _ServersScreenState extends State<ServersScreen> {
                           color: Palette.text,
                         ),
                       ),
+                      trailing: _query.isEmpty
+                          ? null
+                          : [
+                              IconButton(
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                              ),
+                            ],
                       onChanged: (value) => setState(() => _query = value),
                     ),
                   ),

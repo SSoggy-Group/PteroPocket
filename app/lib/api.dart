@@ -21,7 +21,8 @@ class ApiException implements Exception {
 /// Only `Authorization: Bearer <client key>` is used, so every request is
 /// limited by the permissions the panel gives that key.
 class PteroApi {
-  PteroApi(this.account) : _client = http.Client();
+  PteroApi(this.account, {http.Client? client})
+    : _client = client ?? http.Client();
 
   final Account account;
   final http.Client _client;
@@ -430,7 +431,9 @@ class PteroApi {
         http.MultipartFile.fromBytes('files', bytes, filename: filename),
       );
     try {
-      final streamed = await request.send().timeout(const Duration(minutes: 5));
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(minutes: 5));
       final response = await http.Response.fromStream(streamed);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiException(

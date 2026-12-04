@@ -519,6 +519,8 @@ class _FilesTabState extends State<FilesTab>
                 ],
               ),
             ),
+          if (_loading && _entries.isNotEmpty)
+            const LinearProgressIndicator(minHeight: 2),
           if (_busyMessage != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -535,7 +537,7 @@ class _FilesTabState extends State<FilesTab>
               ),
             ),
           Expanded(
-            child: _loading
+            child: _loading && _entries.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
