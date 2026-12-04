@@ -12,3 +12,6 @@
 **/Pods/
 **/.symlinks/
 **/Flutter/ephemeral/
+
+# CI build outputs
+Pteropocket-*.apk
